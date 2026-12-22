@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DSP Virtual Lab — Interactive Signal Processing Workbench</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            workbench: '#0b1120',
+            panel: '#111827',
+            card: '#0f172a',
+            borderSubtle: '#1e293b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1e293b;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    /* Oscilloscope Canvas Container */
+    .scope-box {
+      background: radial-gradient(circle at 50% 0%, rgba(15, 23, 42, 0.95), #090e1a 100%);
+      border: 1px solid #1e293b;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
+      border-radius: 0.75rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .scope-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Python Syntax Highlighting */
+    .py-kw { color: #c084fc; font-weight: 500; }
+    .py-fn { color: #38bdf8; }
+    .py-str { color: #34d399; }
+    .py-num { color: #fbbf24; }
+    .py-cm { color: #64748b; font-style: italic; }
+
+    /* Flowchart Nodes */
+    .flow-node {
+      background: linear-gradient(145deg, #131c31, #0f172a);
+      border: 1px solid #334155;
+      border-radius: 0.65rem;
+      padding: 0.65rem 1.25rem;
+      text-align: center;
+      font-size: 0.875rem;
+      color: #e2e8f0;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      min-width: 220px;
+      max-width: 340px;
+    }
+    .flow-oval {
+      border-radius: 9999px;
+      border-color: #38bdf8;
+      color: #38bdf8;
+      font-weight: 600;
+      min-width: 140px;
+    }
+    .flow-io {
+      transform: skewX(-12deg);
+      border-color: #34d399;
+    }
+    .flow-io > span {
+      display: inline-block;
+      transform: skewX(12deg);
+    }
+    .flow-arrow {
+      width: 2px;
+      height: 22px;
+      background: #475569;
+      position: relative;
+      margin: 0 auto;
+    }
+    .flow-arrow::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: -4px;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Toast Notification (replaces alert()) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 border border-sky-500/40 text-sky-200 text-sm shadow-2xl transition-all duration-300">
+    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+    <span id="toast-msg">Copied to clipboard!</span>
+  </div>
+
+  <!-- Mobile Top Bar -->
+  <div class="lg:hidden flex items-center justify-between px-4 py-3 bg-slate-900/95 border-b border-slate-800 sticky top-0 z-40">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/40 flex items-center justify-center text-sky-400 font-mono font-bold text-sm">DSP</div>
+      <div>
+        <div class="text-sm font-semibold text-white leading-tight">DSP Virtual Lab</div>
+        <div class="text-[11px] text-slate-400">Python Lab Manual</div>
+      </div>
+    </div>
+    <button id="mobile-menu-btn" class="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700" aria-label="Toggle Menu">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </div>
+
+  <!-- Left Sidebar Navigation -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-[#0d1424] border-r border-slate-800/90 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:h-screen lg:sticky lg:top-0 transition-transform duration-200 ease-in-out">
+    <!-- Brand -->
+    <div class="p-5 border-b border-slate-800/80 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-emerald-500/20 border border-sky-500/40 flex items-center justify-center shadow-lg shadow-sky-500/10">
+          <svg class="w-6 h-6 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12h3l2-7 4 14 3-10 2 3h6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-white tracking-tight">DSP Virtual Lab</h1>
+          <p class="text-xs text-slate-400">Interactive Workbench</p>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Experiment List -->
+    <div class="flex-1 overflow-y-auto p-3 space-y-1.5" id="nav-list">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Footer Status -->
+    <div class="p-4 border-t border-slate-800/80 text-xs text-slate-400 flex items-center justify-between">
+      <span class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+        Real-Time Engine
+      </span>
+      <span class="font-mono text-[11px] text-slate-500">7 Experiments</span>
+    </div>
+  </aside>
+
+  <!-- Sidebar Backdrop for Mobile -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden"></div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 min-w-0 flex flex-col min-h-screen">
+    <!-- Top Header -->
+    <header class="bg-[#0d1424]/90 backdrop-blur border-b border-slate-800/90 px-5 py-4 sticky top-0 z-20">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5 mb-1">
+            <span id="hdr-badge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30">EXP 01</span>
+            <h2 id="hdr-title" class="text-lg sm:text-xl font-bold text-white truncate">Elementary Discrete-Time Sequences</h2>
+          </div>
+          <p id="hdr-aim" class="text-xs sm:text-sm text-slate-400 line-clamp-2">To generate and plot elementary discrete-time sequences (impulse, step, ramp, exponential, sinusoidal).</p>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 shrink-0 self-start md:self-center">
+          <button data-mode="lab" class="mode-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-sky-500/20 text-sky-300 border border-sky-500/30">
+            Interactive Lab
+          </button>
+          <button data-mode="theory" class="mode-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+            Theory &amp; Flowchart
+          </button>
+          <button data-mode="code" class="mode-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+            Python Code
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic Content Area -->
+    <div class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+      <!-- Mode 1: Interactive Lab Container -->
+      <section id="view-lab" class="space-y-5"></section>
+
+      <!-- Mode 2: Theory, Math & Algorithm Container -->
+      <section id="view-theory" class="hidden space-y-6"></section>
+
+      <!-- Mode 3: Python Reference Code Container -->
+      <section id="view-code" class="hidden space-y-4"></section>
+    </div>
+  </main>
+
+  <script>
+    /*************************************************************************
+     * 1. GLOBAL UTILITIES, TOAST & HIGH-DPI CANVAS ENGINE
+     *************************************************************************/
+    const COLORS = {
+      cyan: '#38bdf8',
+      emerald: '#34d399',
+      amber: '#fbbf24',
+      rose: '#fb7185',
+      violet: '#a78bfa',
+      grid: 'rgba(148, 163, 184, 0.12)',
+      axis: 'rgba(148, 163, 184, 0.42)',
+      text: '#94a3b8',
+      textBright: '#e2e8f0'
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.remove('hidden');
+      t.classList.add('flex');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => {
+        t.classList.add('hidden');
+        t.classList.remove('flex');
+      }, 2400);
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Python code copied to clipboard!');
+      } catch (e) {
+        showToast('Copy failed. Please select and copy manually.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function parseNumList(str, fallback) {
+      try {
+        const arr = str.split(/[\s,]+/).filter(Boolean).map(Number);
+        if (arr.length === 0 || arr.some(isNaN)) return fallback;
+        return arr;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function setupCanvas(canvas) {
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(100, Math.floor(rect.width));
+      const h = Math.max(80, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx, w, h };
+    }
+
+    /**
+     * Reusable High-DPI Stem Plot with optional animation sweep & highlight
+     */
+    function drawStemPlot(canvas, xs, ys, opts = {}) {
+      const setup = setupCanvas(canvas);
+      if (!setup) return;
+      const { ctx, w, h } = setup;
+      const {
+        title = '',
+        xLabel = 'n',
+        yLabel = 'Amplitude',
+        color = COLORS.cyan,
+        yMin = null,
+        yMax = null,
+        maxIndex = xs.length, // for sweep animation
+        highlightIdx = -1,
+        showValues = false,
+        formatVal = (v) => (Math.abs(v) < 1e-6 ? '0' : Number(v.toFixed(2)).toString()),
+        secondaryYs = null,
+        secondaryColor = COLORS.rose,
+        legend = null
+      } = opts;
+
+      const pad = { l: 48, r: 20, t: title ? 30 : 16, b: 34 };
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+
+      // Determine bounds
+      let allY = [...ys];
+      if (secondaryYs) allY = allY.concat(secondaryYs);
+      let minY = yMin !== null ? yMin : Math.min(0, ...allY);
+      let maxY = yMax !== null ? yMax : Math.max(0, ...allY);
+      if (Math.abs(maxY - minY) < 1e-6) { maxY += 1; minY -= 1; }
+      const yPad = (maxY - minY) * 0.14;
+      if (yMin === null) minY = minY < 0 ? minY - yPad : Math.min(0, minY);
+      if (yMax === null) maxY = maxY + yPad;
+
+      const minX = xs.length > 1 ? Math.min(...xs) : (xs[0] || 0) - 1;
+      const maxX = xs.length > 1 ? Math.max(...xs) : (xs[0] || 0) + 1;
+      const xSpan = Math.max(1, maxX - minX);
+      const mapX = (x) => pad.l + ((x - minX) / xSpan) * pw;
+      const mapY = (y) => pad.t + ph - ((y - minY) / (maxY - minY)) * ph;
+
+      // Gridlines
+      ctx.strokeStyle = COLORS.grid;
+      ctx.lineWidth = 1;
+      const yTicks = 4;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = COLORS.text;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i <= yTicks; i++) {
+        const val = minY + (i / yTicks) * (maxY - minY);
+        const py = mapY(val);
+        ctx.beginPath();
+        ctx.moveTo(pad.l, py);
+        ctx.lineTo(w - pad.r, py);
+        ctx.stroke();
+        ctx.fillText(Number(val.toFixed(2)), pad.l - 6, py);
+      }
+
+      // Zero axis
+      const zeroY = mapY(0);
+      if (zeroY >= pad.t && zeroY <= pad.t + ph) {
+        ctx.strokeStyle = COLORS.axis;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(pad.l, zeroY);
+        ctx.lineTo(w - pad.r, zeroY);
+        ctx.stroke();
+      }
+
+      // X ticks
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const stepX = Math.max(1, Math.ceil(xs.length / 10));
+      for (let i = 0; i < xs.length; i += stepX) {
+        const px = mapX(xs[i]);
+        ctx.strokeStyle = COLORS.grid;
+        ctx.beginPath();
+        ctx.moveTo(px, pad.t);
+        ctx.lineTo(px, pad.t + ph);
+        ctx.stroke();
+        ctx.fillStyle = COLORS.text;
+        ctx.fillText(xs[i], px, pad.t + ph + 6);
+      }
+
+      // Draw stems helper
+      const renderSeries = (vals, col, offsetPx = 0) => {
+        for (let i = 0; i < xs.length && i < maxIndex; i++) {
+          const px = mapX(xs[i]) + offsetPx;
+          const py = mapY(vals[i]);
+          const isHL = i === highlightIdx;
+
+          ctx.save();
+          ctx.strokeStyle = isHL ? COLORS.amber : col;
+          ctx.lineWidth = isHL ? 2.6 : 2;
+          if (isHL) {
+            ctx.shadowColor = COLORS.amber;
+            ctx.shadowBlur = 12;
+          }
+          ctx.beginPath();
+          ctx.moveTo(px, Math.min(pad.t + ph, Math.max(pad.t, zeroY)));
+          ctx.lineTo(px, py);
+          ctx.stroke();
+
+          ctx.fillStyle = isHL ? COLORS.amber : col;
+          ctx.shadowColor = isHL ? COLORS.amber : col;
+          ctx.shadowBlur = isHL ? 14 : 7;
+          ctx.beginPath();
+          ctx.arc(px, py, isHL ? 5 : 3.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (showValues && xs.length <= 12) {
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.fillStyle = isHL ? COLORS.amber : COLORS.textBright;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = vals[i] >= 0 ? 'bottom' : 'top';
+            ctx.fillText(formatVal(vals[i]), px, vals[i] >= 0 ? py - 7 : py + 7);
+          }
+        }
+      };
+
+      renderSeries(ys, color, secondaryYs ? -3 : 0);
+      if (secondaryYs) renderSeries(secondaryYs, secondaryColor, 3);
+
+      // Title & Axis labels
+      if (title) {
+        ctx.font = '600 12px "Inter", sans-serif';
+        ctx.fillStyle = COLORS.textBright;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(title, pad.l, 8);
+      }
+      if (legend) {
+        let lx = w - pad.r;
+        ctx.font = '10px "Inter", sans-serif';
+        ctx.textBaseline = 'top';
+        for (let i = legend.length - 1; i >= 0; i--) {
+          const item = legend[i];
+          const tw = ctx.measureText(item.label).width;
+          lx -= tw;
+          ctx.fillStyle = COLORS.textBright;
+          ctx.textAlign = 'left';
+          ctx.fillText(item.label, lx, 9);
+          lx -= 14;
+          ctx.fillStyle = item.color;
+          ctx.beginPath();
+          ctx.arc(lx + 4, 14, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          lx -= 10;
+        }
+      }
+      ctx.font = '10px "Inter", sans-serif';
+      ctx.fillStyle = COLORS.text;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(xLabel, pad.l + pw / 2, h - 3);
+    }
+
+    /**
+     * Reusable High-DPI Line Plot (for Filters, Decimation/Interpolation, Oscilloscopes)
+     */
+    function drawLinePlot(canvas, xs, ys, opts = {}) {
+      const setup = setupCanvas(canvas);
+      if (!setup) return;
+      const { ctx, w, h } = setup;
+      const {
+        title = '',
+        xLabel = 'Frequency (Hz)',
+        yLabel = 'Gain',
+        color = COLORS.cyan,
+        yMin = null,
+        yMax = null,
+        xMin = null,
+        xMax = null,
+        vLines = [], // [{x, color, label}]
+        shadeBands = [], // [{x1, x2, color}]
+        overlay = null, // {xs, ys, color, dashed, label}
+        points = null, // {xs, ys, color, radius}
+        sweepDot = null // {x, y, color}
+      } = opts;
+
+      const pad = { l: 50, r: 18, t: title ? 28 : 14, b: 32 };
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+
+      const minX = xMin !== null ? xMin : xs[0];
+      const maxX = xMax !== null ? xMax : xs[xs.length - 1];
+      let minY = yMin !== null ? yMin : Math.min(...ys);
+      let maxY = yMax !== null ? yMax : Math.max(...ys);
+      if (Math.abs(maxY - minY) < 1e-6) { maxY += 1; minY -= 1; }
+
+      const mapX = (x) => pad.l + ((x - minX) / Math.max(1e-9, maxX - minX)) * pw;
+      const mapY = (y) => pad.t + ph - ((Math.max(minY, Math.min(maxY, y)) - minY) / (maxY - minY)) * ph;
+
+      // Shaded bands
+      shadeBands.forEach(b => {
+        const x1 = Math.max(pad.l, mapX(b.x1));
+        const x2 = Math.min(pad.l + pw, mapX(b.x2));
+        if (x2 > x1) {
+          ctx.fillStyle = b.color;
+          ctx.fillRect(x1, pad.t, x2 - x1, ph);
+        }
+      });
+
+      // Grid
+      ctx.strokeStyle = COLORS.grid;
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = COLORS.text;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i <= 4; i++) {
+        const val = minY + (i / 4) * (maxY - minY);
+        const py = mapY(val);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(w - pad.r, py); ctx.stroke();
+        ctx.fillText(Number(val.toFixed(1)), pad.l - 6, py);
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let i = 0; i <= 5; i++) {
+        const val = minX + (i / 5) * (maxX - minX);
+        const px = mapX(val);
+        ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+        ctx.fillText(Number(val.toFixed(maxX <= 2 ? 2 : 0)), px, pad.t + ph + 5);
+      }
+
+      // Vertical markers
+      vLines.forEach(v => {
+        const px = mapX(v.x);
+        if (px >= pad.l && px <= pad.l + pw) {
+          ctx.save();
+          ctx.strokeStyle = v.color || COLORS.rose;
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+          if (v.label) {
+            ctx.fillStyle = v.color || COLORS.rose;
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(v.label, Math.min(px + 4, w - 58), pad.t + 4);
+          }
+          ctx.restore();
+        }
+      });
+
+      // Overlay curve
+      if (overlay && overlay.xs.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = overlay.color || COLORS.amber;
+        ctx.lineWidth = 1.8;
+        if (overlay.dashed) ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        for (let i = 0; i < overlay.xs.length; i++) {
+          const px = mapX(overlay.xs[i]);
+          const py = mapY(overlay.ys[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Main curve
+      if (xs.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        for (let i = 0; i < xs.length; i++) {
+          const px = mapX(xs[i]);
+          const py = mapY(ys[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Optional discrete sample points
+      if (points) {
+        for (let i = 0; i < points.xs.length; i++) {
+          const px = mapX(points.xs[i]);
+          const py = mapY(points.ys[i]);
+          ctx.fillStyle = Array.isArray(points.color) ? points.color[i] : (points.color || COLORS.emerald);
+          ctx.beginPath();
+          ctx.arc(px, py, points.radius || 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Optional animated sweep dot
+      if (sweepDot) {
+        const px = mapX(sweepDot.x);
+        const py = mapY(sweepDot.y);
+        ctx.save();
+        ctx.fillStyle = sweepDot.color || COLORS.amber;
+        ctx.shadowColor = sweepDot.color || COLORS.amber;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Title & X Label
+      if (title) {
+        ctx.font = '600 12px "Inter", sans-serif';
+        ctx.fillStyle = COLORS.textBright;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(title, pad.l, 7);
+      }
+      ctx.font = '10px "Inter", sans-serif';
+      ctx.fillStyle = COLORS.text;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(xLabel, pad.l + pw / 2, h - 3);
+    }
+
+    /*************************************************************************
+     * 2. PURE JAVASCRIPT DSP MATH ENGINE
+     *************************************************************************/
+    const DSP = {
+      dft(xComplex) {
+        const N = xComplex.length;
+        const X = [];
+        for (let k = 0; k < N; k++) {
+          let re = 0, im = 0;
+          for (let n = 0; n < N; n++) {
+            const angle = -2 * Math.PI * k * n / N;
+            const c = Math.cos(angle), s = Math.sin(angle);
+            re += xComplex[n].re * c - xComplex[n].im * s;
+            im += xComplex[n].re * s + xComplex[n].im * c;
+          }
+          X.push({ re, im, mag: Math.hypot(re, im), phase: Math.atan2(Math.abs(im) < 1e-10 ? 0 : im, Math.abs(re) < 1e-10 ? 0 : re) });
+        }
+        return X;
+      },
+
+      idft(XComplex) {
+        const N = XComplex.length;
+        const x = [];
+        for (let n = 0; n < N; n++) {
+          let re = 0, im = 0;
+          for (let k = 0; k < N; k++) {
+            const angle = 2 * Math.PI * k * n / N;
+            const c = Math.cos(angle), s = Math.sin(angle);
+            re += XComplex[k].re * c - XComplex[k].im * s;
+            im += XComplex[k].re * s + XComplex[k].im * c;
+          }
+          re /= N; im /= N;
+          x.push({ re, im, mag: Math.hypot(re, im), phase: Math.atan2(im, re) });
+        }
+        return x;
+      },
+
+      correlateFull(x, y) {
+        // Matches np.correlate(x, y, mode='full')
+        const Lx = x.length, Ly = y.length;
+        const lags = [], vals = [];
+        for (let lag = -(Ly - 1); lag <= Lx - 1; lag++) {
+          let sum = 0;
+          for (let n = 0; n < Lx; n++) {
+            const j = n - lag;
+            if (j >= 0 && j < Ly) sum += x[n] * y[j];
+          }
+          lags.push(lag);
+          vals.push(sum);
+        }
+        return { lags, vals };
+      },
+
+      pearson(x, y) {
+        const n = Math.min(x.length, y.length);
+        let mx = 0, my = 0;
+        for (let i = 0; i < n; i++) { mx += x[i]; my += y[i]; }
+        mx /= n; my /= n;
+        let num = 0, dx2 = 0, dy2 = 0;
+        for (let i = 0; i < n; i++) {
+          const dx = x[i] - mx, dy = y[i] - my;
+          num += dx * dy; dx2 += dx * dx; dy2 += dy * dy;
+        }
+        const r = (dx2 === 0 || dy2 === 0) ? 0 : num / Math.sqrt(dx2 * dy2);
+        const slope = dx2 === 0 ? 0 : num / dx2;
+        const intercept = my - slope * mx;
+        return { r, slope, intercept };
+      },
+
+      // FFT-based / Sinc periodic interpolation (matches scipy.signal.resample)
+      resample(sig, targetLen) {
+        const N = sig.length;
+        const X = this.dft(sig.map(v => ({ re: v, im: 0 })));
+        const Y = Array.from({ length: targetLen }, () => ({ re: 0, im: 0 }));
+        const half = Math.floor(Math.min(N, targetLen) / 2);
+        for (let k = 0; k <= half; k++) {
+          Y[k] = { re: X[k].re * (targetLen / N), im: X[k].im * (targetLen / N) };
+        }
+        for (let k = 1; k < half; k++) {
+          Y[targetLen - k] = { re: X[N - k].re * (targetLen / N), im: X[N - k].im * (targetLen / N) };
+        }
+        return this.idft(Y).map(c => c.re);
+      },
+
+      circularConvMatrix(x, h) {
+        const N = Math.max(x.length, h.length);
+        const xp = Array.from({ length: N }, (_, i) => x[i] || 0);
+        const hp = Array.from({ length: N }, (_, i) => h[i] || 0);
+        const mat = [];
+        const y = [];
+        for (let i = 0; i < N; i++) {
+          const row = [];
+          let sum = 0;
+          for (let j = 0; j < N; j++) {
+            const val = hp[((i - j) % N + N) % N];
+            row.push(val);
+            sum += val * xp[j];
+          }
+          mat.push(row);
+          y.push(sum);
+        }
+        return { N, xp, hp, mat, y };
+      },
+
+      toeplitzLinearConv(x, h) {
+        const N = x.length, M = h.length, L = N + M - 1;
+        const mat = [];
+        const y = [];
+        for (let i = 0; i < L; i++) {
+          const row = [];
+          let sum = 0;
+          for (let j = 0; j < M; j++) {
+            const val = (i - j >= 0 && i - j < N) ? x[i - j] : 0;
+            row.push(val);
+            sum += val * h[j];
+          }
+          mat.push(row);
+          y.push(sum);
+        }
+        return { L, mat, y };
+      },
+
+      // Windowed-Sinc FIR Filter Design
+      designFIR(type, M, fc1, fc2, fs, winType) {
+        const mid = (M - 1) / 2;
+        const wc1 = 2 * Math.PI * (fc1 / fs);
+        const wc2 = 2 * Math.PI * (fc2 / fs);
+        const h = [];
+        for (let n = 0; n < M; n++) {
+          const k = n - mid;
+          let hd = 0;
+          if (type === 'low') {
+            hd = k === 0 ? wc1 / Math.PI : Math.sin(wc1 * k) / (Math.PI * k);
+          } else if (type === 'high') {
+            hd = k === 0 ? 1 - wc1 / Math.PI : (Math.sin(Math.PI * k) - Math.sin(wc1 * k)) / (Math.PI * k);
+          } else if (type === 'band') {
+            hd = k === 0 ? (wc2 - wc1) / Math.PI : (Math.sin(wc2 * k) - Math.sin(wc1 * k)) / (Math.PI * k);
+          } else if (type === 'stop') {
+            hd = k === 0 ? 1 - (wc2 - wc1) / Math.PI : (Math.sin(Math.PI * k) - Math.sin(wc2 * k) + Math.sin(wc1 * k)) / (Math.PI * k);
+          }
+          // Window
+          let w = 1;
+          if (winType === 'hamming') w = 0.54 - 0.46 * Math.cos((2 * Math.PI * n) / (M - 1));
+          else if (winType === 'hanning') w = 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (M - 1));
+          else if (winType === 'blackman') w = 0.42 - 0.5 * Math.cos((2 * Math.PI * n) / (M - 1)) + 0.08 * Math.cos((4 * Math.PI * n) / (M - 1));
+          h.push(hd * w);
+        }
+        return h;
+      },
+
+      freqzFIR(h, fs, numPts = 250) {
+        const freqs = [], mag = [], magDB = [];
+        for (let i = 0; i <= numPts; i++) {
+          const f = (i / numPts) * (fs / 2);
+          const w = 2 * Math.PI * (f / fs);
+          let re = 0, im = 0;
+          for (let n = 0; n < h.length; n++) {
+            re += h[n] * Math.cos(w * n);
+            im -= h[n] * Math.sin(w * n);
+          }
+          const m = Math.hypot(re, im);
+          freqs.push(f);
+          mag.push(m);
+          magDB.push(20 * Math.log10(Math.max(m, 1e-5)));
+        }
+        return { freqs, mag, magDB };
+      },
+
+      // Exact Bilinear-Warped Butterworth & Chebyshev Type I Magnitude Response
+      chebyPoly(N, x) {
+        if (Math.abs(x) <= 1) return Math.cos(N * Math.acos(x));
+        return Math.cosh(N * Math.acosh(Math.abs(x)));
+      },
+
+      iirNormalizedOmega(f, type, fc1, fc2, fs) {
+        const nyq = fs / 2;
+        const clampedF = Math.max(0.001, Math.min(nyq - 0.001, f));
+        const W = Math.tan(Math.PI * clampedF / fs);
+        const W1 = Math.tan(Math.PI * Math.max(1, Math.min(nyq - 1, fc1)) / fs);
+        const W2 = Math.tan(Math.PI * Math.max(1, Math.min(nyq - 1, fc2)) / fs);
+        if (type === 'low') return W / W1;
+        if (type === 'high') return W1 / W;
+        const W0 = Math.sqrt(W1 * W2);
+        const BW = Math.max(1e-6, W2 - W1);
+        if (type === 'band') return Math.abs((W * W - W0 * W0) / (BW * W));
+        return Math.abs((BW * W) / (W * W - W0 * W0 + 1e-12));
+      },
+
+      iirGain(f, family, type, order, rippleDB, fc1, fc2, fs) {
+        const Om = this.iirNormalizedOmega(f, type, fc1, fc2, fs);
+        if (family === 'butter') {
+          return 1 / Math.sqrt(1 + Math.pow(Om, 2 * order));
+        } else {
+          const eps = Math.sqrt(Math.pow(10, rippleDB / 10) - 1);
+          const Tn = this.chebyPoly(order, Om);
+          return 1 / Math.sqrt(1 + eps * eps * Tn * Tn);
+        }
+      }
+    };
+
+    /*************************************************************************
+     * 3. EXPERIMENT METADATA, THEORY, FLOWCHARTS & PYTHON CODE
+     *************************************************************************/
+    const EXPERIMENTS = [
+      {
+        id: 'exp1', num: 'EXP 01', shortTitle: 'Elementary Sequences',
+        title: 'Generation of Elementary Discrete-Time Sequences',
+        aim: 'To generate and plot elementary discrete-time sequences (Unit Impulse, Unit Step, Ramp, Exponential, and Sinusoidal) using Python.',
+        math: [
+          'Unit Impulse:  δ[n] = 1 for n = 0;  0 for n ≠ 0',
+          'Unit Step:     u[n] = 1 for n ≥ 0;  0 for n < 0',
+          'Ramp:          r[n] = n for n ≥ 0;  0 for n < 0',
+          'Exponential:   x[n] = aⁿ for n ≥ 0; 0 for n < 0  (default a = 0.8)',
+          'Sinusoidal:    x[n] = sin(ωn)  (default ω = 0.2π)'
+        ],
+        algorithm: [
+          'Start the program.',
+          'Define a range for the discrete-time index n (e.g., -10 to 10).',
+          'Generate Unit Impulse δ[n], Unit Step u[n], Ramp r[n], Exponential aⁿ, and Sinusoidal sin(ωn).',
+          'Plot each discrete sequence using stem plots.',
+          'Display the plots and end the program.'
+        ],
+        flowchart: [
+          { type: 'oval', text: 'Start' },
+          { type: 'io', text: 'Define Time Index (n)' },
+          { type: 'box', text: 'Generate Impulse, Step, Ramp, Exponential & Sinusoidal Sequences' },
+          { type: 'io', text: 'Plot the Sequences (Stem)' },
+          { type: 'oval', text: 'End' }
+        ],
+        code: `import numpy as np
+import matplotlib.pyplot as plt
+
+n = np.arange(-10, 11)  # time index
+
+# Unit Impulse
+impulse = np.where(n == 0, 1, 0)
+# Unit Step
+step = np.where(n >= 0, 1, 0)
+# Ramp
+ramp = np.where(n >= 0, n, 0)
+# Exponential (a^n, with a=0.8)
+a = 0.8
+expo = np.where(n >= 0, a**n, 0)
+# Sinusoidal (sin(0.2*pi*n))
+omega = 0.2 * np.pi
+sine = np.sin(omega * n)
+
+# Plotting
+plt.figure(figsize=(12, 10))
+for idx, (sig, title) in enumerate([
+    (impulse, 'Unit Impulse Sequence'),
+    (step, 'Unit Step Sequence'),
+    (ramp, 'Ramp Sequence'),
+    (expo, 'Exponential Sequence (a=0.8)'),
+    (sine, 'Sinusoidal Sequence')
+], 1):
+    plt.subplot(3, 2, idx)
+    plt.stem(n, sig, basefmt=" ")
+    plt.title(title)
+    plt.grid(True)
+
+plt.tight_layout()
+plt.show()`
+      },
+      {
+        id: 'exp2', num: 'EXP 02', shortTitle: 'DFT & IDFT Analyzer',
+        title: 'Generation of DFT and IDFT',
+        aim: 'To compute and analyze the Discrete Fourier Transform (DFT) and Inverse Discrete Fourier Transform (IDFT) of discrete-time sequences.',
+        math: [
+          'DFT:   X[k] = Σ (n=0 to N-1) x[n] · e^(-j 2π k n / N)',
+          'IDFT:  x[n] = (1/N) Σ (k=0 to N-1) X[k] · e^(+j 2π k n / N)',
+          'Magnitude: |X[k]| = √(Re² + Im²),   Phase: ∠X[k] = atan2(Im, Re)'
+        ],
+        algorithm: [
+          'Get the N-point size (4-point or 8-point) and input sequence x[n].',
+          'Compute the DFT X[k] using the complex exponential kernel.',
+          'Extract Real part, Imaginary part, Magnitude |X[k]|, and Phase ∠X[k].',
+          'Compute IDFT to reconstruct time-domain sequence x[n].',
+          'Plot and display all spectra.'
+        ],
+        flowchart: [
+          { type: 'oval', text: 'Start' },
+          { type: 'io', text: 'Input N (4 or 8) & Sequence x[n]' },
+          { type: 'box', text: 'Compute DFT X[k] / IDFT x[n]' },
+          { type: 'box', text: 'Extract Magnitude |X[k]| & Phase ∠X[k]' },
+          { type: 'io', text: 'Plot Spectra & Print Complex Values' },
+          { type: 'oval', text: 'Stop' }
+        ],
+        code: `import numpy as np
+import matplotlib.pyplot as plt
+
+N = 4  # 4-point or 8-point DFT
+x_n = np.array([3, 4, 2, 5], dtype=float)
+
+# Compute DFT
+X_k = np.fft.fft(x_n, N)
+k_values = np.arange(N)
+
+magnitude_spectrum = np.abs(X_k)
+phase_spectrum = np.angle(X_k)
+
+print("DFT Values (X[k]):")
+for k, val in enumerate(X_k):
+    print(f"X[{k}] = {val:.2f}")
+
+# Compute IDFT manually
+def compute_idft(X):
+    N = len(X)
+    n = np.arange(N)
+    k = n.reshape((N, 1))
+    idft_matrix = np.exp(2j * np.pi * k * n / N)
+    return (1 / N) * np.dot(idft_matrix, X)
+
+x_reconstructed = compute_idft(X_k)
+
+plt.figure(figsize=(12, 8))
+plt.subplot(3, 1, 1); plt.stem(k_values, X_k.real); plt.title("Frequency Spectrum (Real Part)"); plt.grid()
+plt.subplot(3, 1, 2); plt.stem(k_values, magnitude_spectrum); plt.title("Magnitude Spectrum"); plt.grid()
+plt.subplot(3, 1, 3); plt.stem(k_values, phase_spectrum); plt.title("Phase Spectrum"); plt.grid()
+plt.tight_layout(); plt.show()`
+      },
+      {
+        id: 'exp3', num: 'EXP 03', shortTitle: 'Correlation (3A, 3B, 3C)',
+        title: 'Linear, Auto & Cross Correlation',
+        aim: 'To compute and analyze Linear Correlation (Pearson), Auto-Correlation, and Cross-Correlation of discrete-time signals.',
+        math: [
+          'Auto-Correlation:   R_xx[k] = Σ x[n] · x[n + k]',
+          'Cross-Correlation:  R_xy[k] = Σ x[n] · y[n - k]',
+          'Pearson Linear Correlation:  r = Σ(x - x̄)(y - ȳ) / √[Σ(x - x̄)² · Σ(y - ȳ)²]'
+        ],
+        algorithm: [
+          'Start and define input signal(s) x[n] and y[n].',
+          'For Auto/Cross-Correlation: slide the second signal across the first across all lags k.',
+          'Multiply overlapping samples and accumulate the sum for each lag.',
+          'For Linear Correlation: compute Pearson coefficient r and best-fit regression line.',
+          'Display and plot the correlation results.'
+        ],
+        flowchart: [
+          { type: 'oval', text: 'Start' },
+          { type: 'io', text: 'Input Signal(s) x[n], y[n]' },
+          { type: 'box', text: 'Slide & Multiply-Accumulate (or Compute Pearson r)' },
+          { type: 'io', text: 'Display & Plot Correlation Result' },
+          { type: 'oval', text: 'End' }
+        ],
+        code: `import numpy as np
+import matplotlib.pyplot as plt
+
+# 3A: Linear (Pearson) Correlation
+x_lin = np.array([10, 20, 30, 40, 50])
+y_lin = np.array([15, 25, 35, 45, 60])
+r = np.corrcoef(x_lin, y_lin)[0, 1]
+print(f"Pearson Correlation Coefficient: {r:.4f}")
+
+# 3B: Auto-Correlation
+x = np.array([1, 2, 3, 4])
+auto_corr = np.correlate(x, x, mode='full')
+lags_auto = np.arange(-len(x) + 1, len(x))
+
+# 3C: Cross-Correlation
+sig1 = np.array([1, 2, 3, 4, 5])
+sig2 = np.array([5, 4, 3, 2, 1])
+cross_corr = np.correlate(sig1, sig2, mode='full')
+lags_cross = np.arange(-len(sig2) + 1, len(sig1))
+
+plt.figure(figsize=(12, 4))
+plt.subplot(1, 2, 1); plt.stem(lags_auto, auto_corr); plt.title("Auto-Correlation"); plt.grid()
+plt.subplot(1, 2, 2); plt.stem(lags_cross, cross_corr); plt.title("Cross-Correlation"); plt.grid()
+plt.tight_layout(); plt.show()`
+      },
+      {
+        id: 'exp4', num: 'EXP 04', shortTitle: 'Decimation & Interpolation',
+        title: 'Decimation and Interpolation of Signals',
+        aim: 'To study and implement decimation (downsampling) and interpolation (upsampling/reconstruction) of a discrete-time signal.',
+        math: [
+          'Original Sampled Signal:  x[n] = sin(2π f n / fs)',
+          'Decimation (Factor D):    y[n] = x[n · D]',
+          'Interpolation (Factor I): z[n] = Sinc / FFT low-pass reconstruction back to original rate'
+        ],
+        algorithm: [
+          'Start and generate a high-resolution sine wave with sampling frequency fs.',
+          'Apply decimation by selecting every D-th sample (downsampling).',
+          'Apply interpolation (resampling) to reconstruct the signal back to its original length.',
+          'Compare Original, Decimated, and Interpolated signals to observe reconstruction accuracy and aliasing.'
+        ],
+        flowchart: [
+          { type: 'oval', text: 'Start' },
+          { type: 'io', text: 'Generate High-Res Signal (fs, f)' },
+          { type: 'box', text: 'Compute Decimation (Downsample by D)' },
+          { type: 'box', text: 'Compute Interpolation (Resample to Original Length)' },
+          { type: 'io', text: 'Plot & Compare All Three Signals' },
+          { type: 'oval', text: 'End' }
+        ],
+        code: `import numpy as np
+import matplotlib.pyplot as plt
+from scipy.signal import decimate, resample
+
+# Step 1: Generate a high-resolution signal
+fs = 100  # Original sampling frequency in Hz
+t = np.linspace(0, 1, fs, endpoint=False)
+signal = np.sin(2 * np.pi * 5 * t)  # 5 Hz sine wave
+
+# Step 2: Decimate the signal (downsample by factor D)
+decimation_factor = 4
+decimated_signal = decimate(signal, decimation_factor)
+t_decimated = np.linspace(0, 1, len(decimated_signal), endpoint=False)
+
+# Step 3: Interpolate back to original length
+interpolated_signal = resample(decimated_signal, len(signal))
+
+# Step 4: Plot results
+plt.figure(figsize=(10, 6))
+plt.subplot(3, 1, 1); plt.plot(t, signal); plt.title('Original Signal'); plt.grid()
+plt.subplot(3, 1, 2); plt.plot(t_decimated, decimated_signal, 'o-'); plt.title('Decimated Signal'); plt.grid()
+plt.subplot(3, 1, 3); plt.plot(t, interpolated_signal, '--'); plt.title('Interpolated Signal'); plt.grid()
+plt.tight_layout(); plt.show()`
+      },
+      {
+        id: 'exp5', num: 'EXP 05', shortTitle: 'Convolution (5A, 5B, 5C)',
+        title: 'Circular & Linear Convolution (Matrix, Toeplitz & DFT)',
+        aim: 'To perform Circular Convolution using Matrix Method (5A), Linear Convolution via Circular/Toeplitz Matrix (5B), and Circular Convolution using DFT & IDFT (5C).',
+        math: [
+          '5A Circular Matrix:    y = H_circ · x   (N = max(L, M))',
+          '5B Linear via Matrix:  y = T_x · h      (Output length L = N + M - 1)',
+          '5C Circular via DFT:   Y[k] = DFT{x} · DFT{h},   y[n] = IDFT{Y[k]}'
+        ],
+        algorithm: [
+          'Define input sequence x[n] and impulse response h[n].',
+          '5A: Zero-pad to N = max(L, M), build N×N circulant matrix from h[n], and multiply by x[n].',
+          '5B: Compute L = N + M - 1, construct Toeplitz convolution matrix, and multiply by h[n].',
+          '5C: Zero-pad to N, compute DFTs X[k] & H[k], multiply element-wise, and take IDFT.',
+          'Plot x[n], h[n], and output y[n].'
+        ],
+        flowchart: [
+          { type: 'oval', text: 'Start' },
+          { type: 'io', text: 'Input Sequences x[n] and h[n]' },
+          { type: 'box', text: 'Zero-Pad to Target Length N' },
+          { type: 'box', text: 'Matrix Multiply (5A/5B) or IDFT(DFT(x)·DFT(h)) (5C)' },
+          { type: 'io', text: 'Plot & Print Convolution Output y[n]' },
+          { type: 'oval', text: 'End' }
+        ],
+        code: `import numpy as np
+import matplotlib.pyplot as plt
+
+# 5A: Circular Convolution using Matrix Method
+def circular_conv_matrix(x, h):
+    N = max(len(x), len(h))
+    x = np.pad(x, (0, N - len(x)))
+    h = np.pad(h, (0, N - len(h)))
+    H_circ = np.array([np.roll(h, i) for i in range(N)])
+    return np.dot(H_circ, x)
+
+# 5B: Linear Convolution using Toeplitz Matrix
+def linear_conv_toeplitz(x, h):
+    N, M = len(x), len(h)
+    L = N + M - 1
+    T = np.zeros((L, M))
+    for i in range(L):
+        for j in range(M):
+            if 0 <= i - j < N:
+                T[i, j] = x[i - j]
+    return np.dot(T, h)
+
+# 5C: Circular Convolution using DFT & IDFT
+def circular_conv_dft(x, h):
+    N = max(len(x), len(h))
+    x = np.pad(x, (0, N - len(x)))
+    h = np.pad(h, (0, N - len(h)))
+    return np.fft.ifft(np.fft.fft(x) * np.fft.fft(h)).real
+
+x = [1, 2, 3, 4]; h = [1, 1, 1, 1]
+print("Circular (Matrix):", circular_conv_matrix(x, h))
+print("Linear (Toeplitz):", linear_conv_toeplitz([1,2,3,4], [1,-1,1]))
+print("Circular (DFT/IDFT):", circular_conv_dft(x, h))`
+      },
+      {
+        id: 'exp6', num: 'EXP 06', shortTitle: 'FIR Filters (6A–6D)',
+        title: 'FIR Filter Design (LPF, HPF, BPF, BSF)',
+        aim: 'To design and analyze Low Pass, High Pass, Band Pass, and Band Stop FIR Filters using windowing methods and observe real-time signal filtering.',
+        math: [
+          'Ideal LPF Impulse Response:  h_d[n] = sin(ω_c(n - τ)) / (π(n - τ)),  τ = (M - 1)/2',
+          'Windowed FIR Coefficients:   h[n] = h_d[n] · w[n]',
+          'Hamming Window:              w[n] = 0.54 - 0.46 · cos(2πn / (M - 1))'
+        ],
+        algorithm: [
+          'Specify sampling frequency fs, filter length M, cutoff frequency(ies), and window function.',
+          'Compute the ideal impulse response h_d[n] for LPF, HPF, BPF, or BSF.',
+          'Multiply h_d[n] by the chosen window w[n] to obtain FIR coefficients h[n].',
+          'Compute and plot the frequency response H(e^jω) and filter a multi-frequency test signal.'
+        ],
+        flowchart: [
+          { type: 'oval', text: 'Start' },
+          { type: 'io', text: 'Set Order M, Cutoff Wc, & Window Type' },
+          { type: 'box', text: 'Compute Ideal Impulse Response hd[n]' },
+          { type: 'box', text: 'Apply Window: h[n] = hd[n] · w[n]' },
+          { type: 'io', text: 'Plot Frequency Response & Filtered Signal' },
+          { type: 'oval', text: 'End' }
+        ],
+        code: `import numpy as np
+import matplotlib.pyplot as plt
+from scipy.signal import firwin, freqz
+
+fs = 5000      # Sampling frequency (Hz)
+M = 31         # Filter taps (odd)
+cutoff = 500   # Cutoff frequency (Hz)
+
+# Design FIR Low-Pass Filter using Hamming window
+h_lpf = firwin(M, cutoff, fs=fs, window='hamming', pass_zero='lowpass')
+w, H = freqz(h_lpf, worN=2000, fs=fs)
+
+plt.figure(figsize=(10, 5))
+plt.plot(w, np.abs(H), color='orange', label='FIR LPF Gain')
+plt.axvline(cutoff, color='red', linestyle='--', label='Cutoff Frequency')
+plt.title('FIR Low Pass Filter Frequency Response')
+plt.xlabel('Frequency (Hz)'); plt.ylabel('Gain')
+plt.grid(True); plt.legend(); plt.show()`
+      },
+      {
+        id: 'exp7', num: 'EXP 07', shortTitle: 'IIR Filters (7A & 7B)',
+        title: 'Butterworth & Chebyshev Type I IIR Filters',
+        aim: 'To design and visualize the frequency responses (in dB) of Butterworth and Chebyshev Type I IIR filters for Low-pass, High-pass, Band-pass, and Band-stop configurations.',
+        math: [
+          'Butterworth Magnitude:   |H(jω)| = 1 / √(1 + (ω / ω_c)^(2N))',
+          'Chebyshev Type I:        |H(jω)| = 1 / √(1 + ε² · T_N²(ω / ω_c))',
+          'Ripple Factor:           ε = √(10^(Rp / 10) - 1),   Gain (dB) = 20·log₁₀|H(jω)|'
+        ],
+        algorithm: [
+          'Set sampling frequency fs (1000 Hz), filter order N (default 4), cutoff(s), and passband ripple Rp.',
+          'Calculate Nyquist frequency (fs/2) and normalize cutoff frequencies.',
+          'Design Butterworth (maximally flat) and Chebyshev Type I (equiripple passband) filters.',
+          'Compute magnitude response in dB (-80 dB to +5 dB) and compare roll-off characteristics.'
+        ],
+        flowchart: [
+          { type: 'oval', text: 'Start' },
+          { type: 'io', text: 'Initialize fs, Order N, Cutoff(s), & Ripple' },
+          { type: 'box', text: 'Normalize Cutoff by Nyquist Frequency (fs/2)' },
+          { type: 'box', text: 'Design Butterworth / Chebyshev IIR Filter' },
+          { type: 'box', text: 'Compute Frequency Response (dB)' },
+          { type: 'io', text: 'Plot Bode Magnitude Response' },
+          { type: 'oval', text: 'End' }
+        ],
+        code: `import numpy as np
+import matplotlib.pyplot as plt
+from scipy.signal import butter, cheby1, freqz
+
+fs = 1000; nyq = 0.5 * fs; order = 4; ripple = 1
+
+# Butterworth & Chebyshev Low-Pass Filters
+b_but, a_but = butter(order, 200 / nyq, btype='low')
+b_che, a_che = cheby1(order, ripple, 200 / nyq, btype='low')
+
+w1, h1 = freqz(b_but, a_but, worN=4000, fs=fs)
+w2, h2 = freqz(b_che, a_che, worN=4000, fs=fs)
+
+plt.figure(figsize=(10, 5))
+plt.plot(w1, 20 * np.log10(np.abs(h1)), label='Butterworth (N=4)')
+plt.plot(w2, 20 * np.log10(np.abs(h2)), label='Chebyshev Type I (N=4, 1dB)')
+plt.title('IIR Low-Pass Filter Comparison')
+plt.xlabel('Frequency [Hz]'); plt.ylabel('Gain [dB]')
+plt.ylim(-80, 5); plt.grid(True); plt.legend(); plt.show()`
+      }
+    ];
+
+    function highlightPython(code) {
+      let esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      // Comments
+      esc = esc.replace(/(#.*$)/gm, '<span class="py-cm">$1</span>');
+      // Strings
+      esc = esc.replace(/('[^']*'|"[^"]*")/g, '<span class="py-str">$1</span>');
+      // Keywords
+      esc = esc.replace(/\b(import|from|as|def|return|for|in|if|else|elif|while|break|print|enumerate)\b/g, '<span class="py-kw">$1</span>');
+      // Numbers
+      esc = esc.replace(/\b(\d+\.?\d*)\b/g, '<span class="py-num">$1</span>');
+      return esc;
+    }
+
+    /*************************************************************************
+     * 4. GLOBAL APP STATE & NAVIGATION
+     *************************************************************************/
+    let activeExpId = 'exp1';
+    let activeMode = 'lab'; // 'lab' | 'theory' | 'code'
+    let activeRaf = null;
+
+    function stopActiveAnimation() {
+      if (activeRaf) {
+        cancelAnimationFrame(activeRaf);
+        activeRaf = null;
+      }
+    }
+
+    function renderSidebar() {
+      const list = document.getElementById('nav-list');
+      list.innerHTML = EXPERIMENTS.map(exp => {
+        const isActive = exp.id === activeExpId;
+        return `
+          <button onclick="selectExperiment('${exp.id}')"
+            class="w-full text-left px-3.5 py-2.5 rounded-xl border transition-all flex items-center gap-3 ${
+              isActive
+                ? 'bg-sky-500/15 border-sky-500/40 text-white shadow-lg shadow-sky-500/10'
+                : 'bg-transparent border-transparent text-slate-400 hover:bg-slate-800/60 hover:text-slate-200'
+            }">
+            <span class="font-mono text-[11px] px-1.5 py-0.5 rounded-md ${
+              isActive ? 'bg-sky-500/25 text-sky-300' : 'bg-slate-800 text-slate-400'
+            }">${exp.num.replace('EXP ', '')}</span>
+            <span class="text-sm font-medium truncate">${exp.shortTitle}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectExperiment(id) {
+      stopActiveAnimation();
+      activeExpId = id;
+      renderSidebar();
+      updateHeader();
+      renderCurrentMode();
+      closeMobileSidebar();
+    }
+
+    function updateHeader() {
+      const exp = EXPERIMENTS.find(e => e.id === activeExpId);
+      document.getElementById('hdr-badge').textContent = exp.num;
+      document.getElementById('hdr-title').textContent = exp.title;
+      document.getElementById('hdr-aim').textContent = exp.aim;
+    }
+
+    function switchMode(mode) {
+      stopActiveAnimation();
+      activeMode = mode;
+      document.querySelectorAll('.mode-tab').forEach(btn => {
+        const active = btn.dataset.mode === mode;
+        btn.className = `mode-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${
+          active
+            ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+        }`;
+      });
+      document.getElementById('view-lab').classList.toggle('hidden', mode !== 'lab');
+      document.getElementById('view-theory').classList.toggle('hidden', mode !== 'theory');
+      document.getElementById('view-code').classList.toggle('hidden', mode !== 'code');
+      renderCurrentMode();
+    }
+
+    function renderCurrentMode() {
+      const exp = EXPERIMENTS.find(e => e.id === activeExpId);
+      if (activeMode === 'theory') {
+        document.getElementById('view-theory').innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-5">
+              <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-5">
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-sky-400 mb-2">Aim</h3>
+                <p class="text-slate-300 text-sm leading-relaxed">${exp.aim}</p>
+              </div>
+              <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-5">
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-emerald-400 mb-3">Mathematical Expressions</h3>
+                <div class="space-y-2">
+                  ${exp.math.map(m => `<div class="font-mono text-xs sm:text-sm bg-slate-950/80 border border-slate-800/80 rounded-xl px-4 py-2.5 text-emerald-300 overflow-x-auto">${m}</div>`).join('')}
+                </div>
+              </div>
+              <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-5">
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-400 mb-3">Step-by-Step Algorithm</h3>
+                <ol class="space-y-2.5 text-sm text-slate-300 list-decimal list-inside">
+                  ${exp.algorithm.map(step => `<li class="leading-relaxed">${step}</li>`).join('')}
+                </ol>
+              </div>
+            </div>
+            <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 flex flex-col items-center">
+              <h3 class="text-sm font-semibold uppercase tracking-wider text-violet-400 mb-5 self-start">Algorithm Flowchart</h3>
+              <div class="flex flex-col items-center w-full">
+                ${exp.flowchart.map((node, i) => `
+                  <div class="flow-node ${node.type === 'oval' ? 'flow-oval' : node.type === 'io' ? 'flow-io' : ''}">
+                    <span>${node.text}</span>
+                  </div>
+                  ${i < exp.flowchart.length - 1 ? '<div class="flow-arrow"></div>' : ''}
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeMode === 'code') {
+        document.getElementById('view-code').innerHTML = `
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="flex items-center justify-between px-5 py-3 bg-slate-900/90 border-b border-slate-800">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                <span class="ml-2 font-mono text-xs text-slate-400">${exp.id}_lab_manual.py</span>
+              </div>
+              <button id="copy-py-btn" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-medium transition-all flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                Copy Code
+              </button>
+            </div>
+            <pre class="p-5 font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto text-slate-200"><code>${highlightPython(exp.code)}</code></pre>
+          </div>
+        `;
+        document.getElementById('copy-py-btn').onclick = () => copyTextToClipboard(exp.code);
+      } else {
+        // Render interactive lab for the active experiment
+        LAB_RENDERERS[activeExpId]();
+      }
+    }
+
+    /*************************************************************************
+     * 5. INTERACTIVE LAB MODULES (EXP 1 THROUGH EXP 7)
+     *************************************************************************/
+    const LAB_RENDERERS = {
+
+      /* ==================== EXP 1: ELEMENTARY SEQUENCES ==================== */
+      exp1() {
+        const container = document.getElementById('view-lab');
+        const state = { nRange: 10, a: 0.8, omega: 0.2, playing: true, sweep: 0, lastTs: 0 };
+
+        container.innerHTML = `
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center gap-5 justify-between">
+            <div class="flex items-center gap-2">
+              <button id="e1-play" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition-all">Pause</button>
+              <button id="e1-reset" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm transition-all">Reset Sweep</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-5 flex-1 justify-end">
+              <label class="flex flex-col gap-1 min-w-[130px]">
+                <span class="text-xs text-slate-400 flex justify-between">Range ±n <b id="e1-n-val" class="font-mono text-sky-400">±10</b></span>
+                <input id="e1-n" type="range" min="4" max="15" step="1" value="10">
+              </label>
+              <label class="flex flex-col gap-1 min-w-[140px]">
+                <span class="text-xs text-slate-400 flex justify-between">Exp Base (a) <b id="e1-a-val" class="font-mono text-emerald-400">0.80</b></span>
+                <input id="e1-a" type="range" min="-1.3" max="1.3" step="0.05" value="0.8">
+              </label>
+              <label class="flex flex-col gap-1 min-w-[140px]">
+                <span class="text-xs text-slate-400 flex justify-between">Sine ω (×π) <b id="e1-w-val" class="font-mono text-amber-400">0.20π</b></span>
+                <input id="e1-w" type="range" min="0.05" max="1.0" step="0.05" value="0.2">
+              </label>
+            </div>
+          </div>
+
+          <div id="e1-readout" class="font-mono text-xs bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2.5 text-slate-300 flex flex-wrap gap-4 justify-between">
+            <span>Active Index: <b class="text-amber-400" id="e1-ro-n">n = 0</b></span>
+            <span>δ[n]: <b class="text-sky-400" id="e1-ro-imp">0</b></span>
+            <span>u[n]: <b class="text-emerald-400" id="e1-ro-step">0</b></span>
+            <span>r[n]: <b class="text-violet-400" id="e1-ro-ramp">0</b></span>
+            <span>aⁿ: <b class="text-rose-400" id="e1-ro-exp">0</b></span>
+            <span>sin(ωn): <b class="text-amber-400" id="e1-ro-sin">0</b></span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="scope-box h-56"><canvas id="e1-c1" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-56"><canvas id="e1-c2" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-56"><canvas id="e1-c3" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-56"><canvas id="e1-c4" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-56 md:col-span-2 lg:col-span-2"><canvas id="e1-c5" class="scope-canvas"></canvas></div>
+          </div>
+        `;
+
+        const elPlay = document.getElementById('e1-play');
+        elPlay.onclick = () => {
+          state.playing = !state.playing;
+          elPlay.textContent = state.playing ? 'Pause' : 'Play';
+        };
+        document.getElementById('e1-reset').onclick = () => { state.sweep = 0; };
+        document.getElementById('e1-n').oninput = (e) => {
+          state.nRange = +e.target.value;
+          document.getElementById('e1-n-val').textContent = `±${state.nRange}`;
+          state.sweep = 0;
+        };
+        document.getElementById('e1-a').oninput = (e) => {
+          state.a = +e.target.value;
+          document.getElementById('e1-a-val').textContent = state.a.toFixed(2);
+        };
+        document.getElementById('e1-w').oninput = (e) => {
+          state.omega = +e.target.value;
+          document.getElementById('e1-w-val').textContent = `${state.omega.toFixed(2)}π`;
+        };
+
+        function loop(ts) {
+          if (activeExpId !== 'exp1' || activeMode !== 'lab') return;
+          const total = state.nRange * 2 + 1;
+          if (state.playing && ts - state.lastTs > 140) {
+            state.lastTs = ts;
+            state.sweep = (state.sweep + 1) % (total + 3);
+          }
+          const maxIdx = Math.min(total, state.sweep + 1);
+          const hl = Math.min(total - 1, state.sweep);
+
+          const ns = [], imp = [], step = [], ramp = [], expArr = [], sinArr = [];
+          for (let n = -state.nRange; n <= state.nRange; n++) {
+            ns.push(n);
+            imp.push(n === 0 ? 1 : 0);
+            step.push(n >= 0 ? 1 : 0);
+            ramp.push(n >= 0 ? n : 0);
+            expArr.push(n >= 0 ? Math.pow(state.a, n) : 0);
+            sinArr.push(Math.sin(state.omega * Math.PI * n));
+          }
+
+          document.getElementById('e1-ro-n').textContent = `n = ${ns[hl]}`;
+          document.getElementById('e1-ro-imp').textContent = imp[hl];
+          document.getElementById('e1-ro-step').textContent = step[hl];
+          document.getElementById('e1-ro-ramp').textContent = ramp[hl];
+          document.getElementById('e1-ro-exp').textContent = expArr[hl].toFixed(2);
+          document.getElementById('e1-ro-sin').textContent = sinArr[hl].toFixed(2);
+
+          drawStemPlot(document.getElementById('e1-c1'), ns, imp, { title: 'Unit Impulse δ[n]', color: COLORS.cyan, maxIndex: maxIdx, highlightIdx: hl, yMin: -0.2, yMax: 1.2 });
+          drawStemPlot(document.getElementById('e1-c2'), ns, step, { title: 'Unit Step u[n]', color: COLORS.emerald, maxIndex: maxIdx, highlightIdx: hl, yMin: -0.2, yMax: 1.2 });
+          drawStemPlot(document.getElementById('e1-c3'), ns, ramp, { title: 'Ramp Sequence r[n]', color: COLORS.violet, maxIndex: maxIdx, highlightIdx: hl });
+          drawStemPlot(document.getElementById('e1-c4'), ns, expArr, { title: `Exponential aⁿ (a=${state.a.toFixed(2)})`, color: COLORS.rose, maxIndex: maxIdx, highlightIdx: hl });
+          drawStemPlot(document.getElementById('e1-c5'), ns, sinArr, { title: `Sinusoidal sin(${state.omega.toFixed(2)}πn)`, color: COLORS.amber, maxIndex: maxIdx, highlightIdx: hl, yMin: -1.2, yMax: 1.2 });
+
+          activeRaf = requestAnimationFrame(loop);
+        }
+        activeRaf = requestAnimationFrame(loop);
+      },
+
+      /* ==================== EXP 2: DFT & IDFT ==================== */
+      exp2() {
+        const container = document.getElementById('view-lab');
+        const state = {
+          mode: 'dft', // 'dft' | 'idft'
+          N: 4,
+          seqDFT: '3, 4, 2, 5',
+          seqIDFT: '10+0j, 2-2j, 3+4j, 5+1j',
+          angle: 0,
+          activeBin: 1,
+          playing: true
+        };
+
+        container.innerHTML = `
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center gap-4 justify-between">
+            <div class="flex items-center gap-2">
+              <button id="e2-mode-dft" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 text-slate-950">DFT (Time → Freq)</button>
+              <button id="e2-mode-idft" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700">IDFT (Freq → Time)</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <select id="e2-n" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 font-mono">
+                <option value="4">N = 4-point</option>
+                <option value="8">N = 8-point</option>
+              </select>
+              <input id="e2-input" type="text" value="3, 4, 2, 5" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-sky-300 font-mono w-56 sm:w-64 focus:outline-none focus:border-sky-500" />
+              <button id="e2-play" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs sm:text-sm">Pause Phasor</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Phasor Unit Circle Visualizer -->
+            <div class="scope-box h-72 flex flex-col">
+              <canvas id="e2-phasor" class="scope-canvas"></canvas>
+            </div>
+            <!-- Live Complex Table -->
+            <div class="lg:col-span-2 bg-[#0f172a] border border-slate-800 rounded-2xl p-4 overflow-x-auto">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Computed Complex Values</h3>
+                <span class="text-xs text-slate-400">Click any row to inspect its phasor bin</span>
+              </div>
+              <table class="w-full text-left font-mono text-xs">
+                <thead class="text-slate-400 border-b border-slate-800">
+                  <tr><th class="py-2 px-2">Index</th><th class="py-2 px-2">Complex Value</th><th class="py-2 px-2">Magnitude</th><th class="py-2 px-2">Phase (π rad)</th></tr>
+                </thead>
+                <tbody id="e2-table" class="divide-y divide-slate-800/60 text-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="scope-box h-52"><canvas id="e2-c1" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-52"><canvas id="e2-c2" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-52"><canvas id="e2-c3" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-52"><canvas id="e2-c4" class="scope-canvas"></canvas></div>
+          </div>
+        `;
+
+        function parseComplexList(str, N) {
+          const parts = str.split(/[\s,]+/).filter(Boolean);
+          const out = [];
+          for (let i = 0; i < N; i++) {
+            const p = parts[i] || '0';
+            const m = p.match(/^([+-]?\d*\.?\d+)?([+-]\d*\.?\d*)?j$/i);
+            if (m) {
+              out.push({ re: parseFloat(m[1] || '0'), im: parseFloat(m[2] || '1') });
+            } else {
+              const v = parseFloat(p);
+              out.push({ re: isNaN(v) ? 0 : v, im: 0 });
+            }
+          }
+          return out;
+        }
+
+        function computeAndRefreshTable() {
+          const inputC = parseComplexList(document.getElementById('e2-input').value, state.N);
+          const outC = state.mode === 'dft' ? DSP.dft(inputC) : DSP.idft(inputC);
+          state.inputC = inputC;
+          state.outC = outC;
+          const tbody = document.getElementById('e2-table');
+          tbody.innerHTML = outC.map((c, idx) => {
+            const sign = c.im >= 0 ? '+' : '-';
+            const phasePi = (c.phase / Math.PI).toFixed(2);
+            const hl = idx === state.activeBin ? 'bg-sky-500/15 text-sky-300' : 'hover:bg-slate-800/50 cursor-pointer';
+            return `<tr onclick="window._e2SelectBin(${idx})" class="${hl} transition-colors">
+              <td class="py-2 px-2 font-semibold">${state.mode === 'dft' ? `X[${idx}]` : `x[${idx}]`}</td>
+              <td class="py-2 px-2">${c.re.toFixed(2)} ${sign} ${Math.abs(c.im).toFixed(2)}j</td>
+              <td class="py-2 px-2 text-emerald-400">${c.mag.toFixed(2)}</td>
+              <td class="py-2 px-2 text-amber-400">${phasePi}π</td>
+            </tr>`;
+          }).join('');
+        }
+        window._e2SelectBin = (idx) => { state.activeBin = idx; computeAndRefreshTable(); };
+
+        document.getElementById('e2-mode-dft').onclick = () => {
+          state.mode = 'dft';
+          document.getElementById('e2-input').value = state.N === 4 ? '3, 4, 2, 5' : '1, 2, 3, 4, 4, 3, 2, 1';
+          document.getElementById('e2-mode-dft').className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 text-slate-950';
+          document.getElementById('e2-mode-idft').className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700';
+          computeAndRefreshTable();
+        };
+        document.getElementById('e2-mode-idft').onclick = () => {
+          state.mode = 'idft';
+          document.getElementById('e2-input').value = state.N === 4 ? '10+0j, 2-2j, 3+4j, 5+1j' : '10+0j, 2-2j, 3+4j, 5+1j, 0+0j, 5-1j, 3-4j, 2+2j';
+          document.getElementById('e2-mode-idft').className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 text-slate-950';
+          document.getElementById('e2-mode-dft').className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700';
+          computeAndRefreshTable();
+        };
+        document.getElementById('e2-n').onchange = (e) => {
+          state.N = +e.target.value;
+          state.activeBin = Math.min(state.activeBin, state.N - 1);
+          document.getElementById('e2-input').value = state.mode === 'dft'
+            ? (state.N === 4 ? '3, 4, 2, 5' : '1, 2, 3, 4, 4, 3, 2, 1')
+            : (state.N === 4 ? '10+0j, 2-2j, 3+4j, 5+1j' : '10+0j, 2-2j, 3+4j, 5+1j, 0+0j, 5-1j, 3-4j, 2+2j');
+          computeAndRefreshTable();
+        };
+        document.getElementById('e2-input').oninput = computeAndRefreshTable;
+        document.getElementById('e2-play').onclick = (e) => {
+          state.playing = !state.playing;
+          e.target.textContent = state.playing ? 'Pause Phasor' : 'Play Phasor';
+        };
+
+        computeAndRefreshTable();
+
+        function loop() {
+          if (activeExpId !== 'exp2' || activeMode !== 'lab') return;
+          if (state.playing) state.angle += 0.025;
+
+          const ks = Array.from({ length: state.N }, (_, i) => i);
+          const inRe = state.inputC.map(c => c.re);
+          const outRe = state.outC.map(c => c.re);
+          const outIm = state.outC.map(c => c.im);
+          const outMag = state.outC.map(c => c.mag);
+          const outPh = state.outC.map(c => c.phase / Math.PI);
+
+          // Draw Phasor Unit Circle
+          const setup = setupCanvas(document.getElementById('e2-phasor'));
+          if (setup) {
+            const { ctx, w, h } = setup;
+            const cx = w / 2, cy = h / 2 + 8, R = Math.min(w, h) * 0.34;
+            ctx.strokeStyle = COLORS.grid;
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx - R - 12, cy); ctx.lineTo(cx + R + 12, cy); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx, cy - R - 12); ctx.lineTo(cx, cy + R + 12); ctx.stroke();
+
+            // Rotating complex exponential vector for activeBin
+            const k = state.activeBin;
+            const dir = state.mode === 'dft' ? -1 : 1;
+            const theta = dir * (2 * Math.PI * k / state.N) * (state.angle % state.N);
+            const vx = cx + R * Math.cos(theta);
+            const vy = cy - R * Math.sin(theta);
+
+            // Draw N sample points on unit circle
+            for (let n = 0; n < state.N; n++) {
+              const a = dir * 2 * Math.PI * k * n / state.N;
+              ctx.fillStyle = COLORS.emerald;
+              ctx.beginPath(); ctx.arc(cx + R * Math.cos(a), cy - R * Math.sin(a), 3.5, 0, Math.PI * 2); ctx.fill();
+            }
+
+            ctx.save();
+            ctx.strokeStyle = COLORS.amber;
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = COLORS.amber;
+            ctx.shadowBlur = 10;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(vx, vy); ctx.stroke();
+            ctx.fillStyle = COLORS.amber;
+            ctx.beginPath(); ctx.arc(vx, vy, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+
+            ctx.font = '600 12px "Inter", sans-serif';
+            ctx.fillStyle = COLORS.textBright;
+            ctx.textAlign = 'left';
+            ctx.fillText(`Phasor Kernel: Bin k = ${k} (e^${dir < 0 ? '-' : '+'}j2πkn/${state.N})`, 14, 18);
+          }
+
+          drawStemPlot(document.getElementById('e2-c1'), ks, inRe, { title: state.mode === 'dft' ? 'Input Sequence x[n]' : 'Input Spectrum Re(X[k])', color: COLORS.cyan, showValues: true, highlightIdx: state.activeBin });
+          drawStemPlot(document.getElementById('e2-c2'), ks, outRe, {
+            title: state.mode === 'dft' ? 'Frequency Spectrum (Real & Imag)' : 'Reconstructed Time Signal x[n]',
+            color: COLORS.cyan,
+            secondaryYs: state.mode === 'dft' ? outIm : null,
+            secondaryColor: COLORS.rose,
+            legend: state.mode === 'dft' ? [{ label: 'Real', color: COLORS.cyan }, { label: 'Imag', color: COLORS.rose }] : null,
+            showValues: true, highlightIdx: state.activeBin
+          });
+          drawStemPlot(document.getElementById('e2-c3'), ks, outMag, { title: 'Magnitude Spectrum |X[k]|', xLabel: 'k', color: COLORS.rose, showValues: true, highlightIdx: state.activeBin });
+          drawStemPlot(document.getElementById('e2-c4'), ks, outPh, { title: 'Phase Spectrum ∠X[k] (×π rad)', xLabel: 'k', color: COLORS.emerald, showValues: true, formatVal: v => `${v.toFixed(2)}π`, highlightIdx: state.activeBin });
+
+          activeRaf = requestAnimationFrame(loop);
+        }
+        activeRaf = requestAnimationFrame(loop);
+      },
+
+      /* ==================== EXP 3: CORRELATION (3A, 3B, 3C) ==================== */
+      exp3() {
+        const container = document.getElementById('view-lab');
+        const state = { sub: '3b', x: [1, 2, 3, 4], y: [1, 2, 3, 4], step: 0, playing: true, lastTs: 0, linX: [10, 20, 30, 40, 50], linY: [15, 25, 35, 45, 60], linAnim: 0 };
+
+        container.innerHTML = `
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button data-sub="3a" class="e3-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700">3A: Linear Correlation</button>
+              <button data-sub="3b" class="e3-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 text-slate-950">3B: Auto-Correlation</button>
+              <button data-sub="3c" class="e3-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700">3C: Cross-Correlation</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="e3-prev" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs">◀ Step</button>
+              <button id="e3-play" class="px-3.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-semibold">Pause</button>
+              <button id="e3-next" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs">Step ▶</button>
+            </div>
+          </div>
+
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center gap-4">
+            <label class="flex items-center gap-2 text-xs text-slate-400">
+              <span>Signal X:</span>
+              <input id="e3-x" type="text" value="1, 2, 3, 4" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-sky-300 w-44">
+            </label>
+            <label id="e3-y-wrap" class="hidden flex items-center gap-2 text-xs text-slate-400">
+              <span>Signal Y:</span>
+              <input id="e3-y" type="text" value="5, 4, 3, 2, 1" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-emerald-300 w-44">
+            </label>
+            <div id="e3-eq" class="font-mono text-xs text-amber-300 bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-1.5 flex-1 min-w-[220px]"></div>
+          </div>
+
+          <div id="e3-plots-corr" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="scope-box h-64"><canvas id="e3-slide" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-64"><canvas id="e3-out" class="scope-canvas"></canvas></div>
+          </div>
+          <div id="e3-plots-lin" class="hidden scope-box h-80"><canvas id="e3-scatter" class="scope-canvas"></canvas></div>
+        `;
+
+        function setSub(sub) {
+          state.sub = sub;
+          state.step = 0;
+          state.linAnim = 0;
+          document.querySelectorAll('.e3-tab').forEach(b => {
+            const active = b.dataset.sub === sub;
+            b.className = `e3-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold ${active ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'}`;
+          });
+          document.getElementById('e3-y-wrap').classList.toggle('hidden', sub === '3b');
+          document.getElementById('e3-plots-corr').classList.toggle('hidden', sub === '3a');
+          document.getElementById('e3-plots-lin').classList.toggle('hidden', sub !== '3a');
+
+          if (sub === '3a') {
+            document.getElementById('e3-x').value = '10, 20, 30, 40, 50';
+            document.getElementById('e3-y').value = '15, 25, 35, 45, 60';
+          } else if (sub === '3b') {
+            document.getElementById('e3-x').value = '1, 2, 3, 4';
+          } else {
+            document.getElementById('e3-x').value = '1, 2, 3, 4, 5';
+            document.getElementById('e3-y').value = '5, 4, 3, 2, 1';
+          }
+          syncInputs();
+        }
+
+        function syncInputs() {
+          if (state.sub === '3a') {
+            state.linX = parseNumList(document.getElementById('e3-x').value, [10, 20, 30, 40, 50]);
+            state.linY = parseNumList(document.getElementById('e3-y').value, [15, 25, 35, 45, 60]);
+          } else {
+            state.x = parseNumList(document.getElementById('e3-x').value, [1, 2, 3, 4]);
+            state.y = state.sub === '3b' ? [...state.x] : parseNumList(document.getElementById('e3-y').value, [5, 4, 3, 2, 1]);
+          }
+        }
+
+        document.querySelectorAll('.e3-tab').forEach(b => b.onclick = () => setSub(b.dataset.sub));
+        document.getElementById('e3-x').oninput = syncInputs;
+        document.getElementById('e3-y').oninput = syncInputs;
+        document.getElementById('e3-play').onclick = (e) => {
+          state.playing = !state.playing;
+          e.target.textContent = state.playing ? 'Pause' : 'Play';
+        };
+        document.getElementById('e3-next').onclick = () => { state.playing = false; document.getElementById('e3-play').textContent = 'Play'; state.step++; };
+        document.getElementById('e3-prev').onclick = () => { state.playing = false; document.getElementById('e3-play').textContent = 'Play'; state.step = Math.max(0, state.step - 1); };
+
+        function loop(ts) {
+          if (activeExpId !== 'exp3' || activeMode !== 'lab') return;
+
+          if (state.sub === '3a') {
+            state.linAnim = Math.min(1, state.linAnim + 0.03);
+            const { r, slope, intercept } = DSP.pearson(state.linX, state.linY);
+            document.getElementById('e3-eq').textContent = `Pearson r = ${r.toFixed(4)}  |  Linear Fit: y = ${slope.toFixed(2)}x + ${intercept.toFixed(2)}`;
+            const minX = Math.min(...state.linX), maxX = Math.max(...state.linX);
+            const xEnd = minX + (maxX - minX) * state.linAnim;
+            drawLinePlot(document.getElementById('e3-scatter'), [minX, xEnd], [slope * minX + intercept, slope * xEnd + intercept], {
+              title: `Scatter Plot with Animated Linear Fit (r = ${r.toFixed(2)})`,
+              xLabel: 'X', color: COLORS.rose,
+              xMin: minX - 5, xMax: maxX + 5,
+              yMin: Math.min(...state.linY) - 5, yMax: Math.max(...state.linY) + 5,
+              points: { xs: state.linX, ys: state.linY, color: COLORS.cyan, radius: 6 }
+            });
+          } else {
+            const { lags, vals } = DSP.correlateFull(state.x, state.y);
+            if (state.playing && ts - state.lastTs > 950) {
+              state.lastTs = ts;
+              state.step = (state.step + 1) % lags.length;
+            }
+            const idx = state.step % lags.length;
+            const lag = lags[idx];
+
+            // Build equation string & overlapping visual
+            const terms = [];
+            for (let n = 0; n < state.x.length; n++) {
+              const j = n - lag;
+              if (j >= 0 && j < state.y.length) terms.push(`(${state.x[n]}×${state.y[j]})`);
+            }
+            document.getElementById('e3-eq').textContent = `Lag k = ${lag}:  ${terms.join(' + ') || '0'} = ${vals[idx]}`;
+
+            // Draw Sliding Window Canvas
+            const setup = setupCanvas(document.getElementById('e3-slide'));
+            if (setup) {
+              const { ctx, w, h } = setup;
+              const minN = Math.min(0, lag), maxN = Math.max(state.x.length - 1, lag + state.y.length - 1);
+              const span = Math.max(1, maxN - minN + 2);
+              const mapX = (n) => 40 + ((n - minN + 1) / span) * (w - 80);
+              const yTop = h * 0.38, yBot = h * 0.80;
+              const maxAmp = Math.max(1, ...state.x.map(Math.abs), ...state.y.map(Math.abs));
+              const scale = (h * 0.24) / maxAmp;
+
+              ctx.font = '600 12px "Inter", sans-serif';
+              ctx.fillStyle = COLORS.textBright;
+              ctx.fillText(`Sliding Window Alignment (Lag k = ${lag})`, 16, 20);
+
+              // Axes
+              ctx.strokeStyle = COLORS.axis;
+              ctx.beginPath(); ctx.moveTo(24, yTop); ctx.lineTo(w - 24, yTop); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(24, yBot); ctx.lineTo(w - 24, yBot); ctx.stroke();
+
+              // Draw x[n] on top
+              state.x.forEach((v, n) => {
+                const px = mapX(n), py = yTop - v * scale;
+                const overlap = (n - lag >= 0 && n - lag < state.y.length);
+                ctx.strokeStyle = overlap ? COLORS.amber : COLORS.cyan;
+                ctx.lineWidth = overlap ? 2.5 : 1.8;
+                ctx.beginPath(); ctx.moveTo(px, yTop); ctx.lineTo(px, py); ctx.stroke();
+                ctx.fillStyle = overlap ? COLORS.amber : COLORS.cyan;
+                ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+              });
+
+              // Draw shifted y[n - lag] on bottom
+              state.y.forEach((v, j) => {
+                const n = j + lag;
+                const px = mapX(n), py = yBot - v * scale;
+                const overlap = (n >= 0 && n < state.x.length);
+                ctx.strokeStyle = overlap ? COLORS.amber : COLORS.emerald;
+                ctx.lineWidth = overlap ? 2.5 : 1.8;
+                ctx.beginPath(); ctx.moveTo(px, yBot); ctx.lineTo(px, py); ctx.stroke();
+                ctx.fillStyle = overlap ? COLORS.amber : COLORS.emerald;
+                ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+              });
+            }
+
+            drawStemPlot(document.getElementById('e3-out'), lags, vals, {
+              title: state.sub === '3b' ? 'Auto-Correlation R_xx[k]' : 'Cross-Correlation R_xy[k]',
+              xLabel: 'Lag k', color: COLORS.violet, maxIndex: idx + 1, highlightIdx: idx, showValues: true
+            });
+          }
+          activeRaf = requestAnimationFrame(loop);
+        }
+        activeRaf = requestAnimationFrame(loop);
+      },
+
+      /* ==================== EXP 4: DECIMATION & INTERPOLATION ==================== */
+      exp4() {
+        const container = document.getElementById('view-lab');
+        const state = { freq: 5, fs: 100, D: 4, scan: 0, playing: true };
+
+        container.innerHTML = `
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center gap-5 justify-between">
+            <button id="e4-play" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-semibold text-xs sm:text-sm">Pause Scanner</button>
+            <div class="flex flex-wrap items-center gap-5 flex-1 justify-end">
+              <label class="flex flex-col gap-1 min-w-[130px]">
+                <span class="text-xs text-slate-400 flex justify-between">Signal Freq <b id="e4-f-val" class="font-mono text-sky-400">5 Hz</b></span>
+                <input id="e4-f" type="range" min="1" max="15" step="1" value="5">
+              </label>
+              <label class="flex flex-col gap-1 min-w-[130px]">
+                <span class="text-xs text-slate-400 flex justify-between">Sampling fs <b id="e4-fs-val" class="font-mono text-emerald-400">100 Hz</b></span>
+                <input id="e4-fs" type="range" min="40" max="160" step="20" value="100">
+              </label>
+              <label class="flex flex-col gap-1 min-w-[140px]">
+                <span class="text-xs text-slate-400 flex justify-between">Decimation D <b id="e4-d-val" class="font-mono text-amber-400">4</b></span>
+                <input id="e4-d" type="range" min="1" max="8" step="1" value="4">
+              </label>
+            </div>
+          </div>
+
+          <div id="e4-status" class="font-mono text-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 flex flex-wrap justify-between gap-2"></div>
+
+          <div class="grid grid-cols-1 gap-4">
+            <div class="scope-box h-52"><canvas id="e4-c1" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-52"><canvas id="e4-c2" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-52"><canvas id="e4-c3" class="scope-canvas"></canvas></div>
+          </div>
+        `;
+
+        document.getElementById('e4-play').onclick = (e) => { state.playing = !state.playing; e.target.textContent = state.playing ? 'Pause Scanner' : 'Play Scanner'; };
+        document.getElementById('e4-f').oninput = (e) => { state.freq = +e.target.value; document.getElementById('e4-f-val').textContent = `${state.freq} Hz`; };
+        document.getElementById('e4-fs').oninput = (e) => { state.fs = +e.target.value; document.getElementById('e4-fs-val').textContent = `${state.fs} Hz`; };
+        document.getElementById('e4-d').oninput = (e) => { state.D = +e.target.value; document.getElementById('e4-d-val').textContent = state.D; };
+
+        function loop() {
+          if (activeExpId !== 'exp4' || activeMode !== 'lab') return;
+          if (state.playing) state.scan = (state.scan + 0.006) % 1;
+
+          const N = state.fs;
+          const t = [], orig = [], decT = [], decY = [], ptColors = [];
+          for (let i = 0; i < N; i++) {
+            const ti = i / N;
+            const y = Math.sin(2 * Math.PI * state.freq * ti);
+            t.push(ti); orig.push(y);
+            if (i % state.D === 0) {
+              decT.push(ti); decY.push(y);
+              ptColors.push(COLORS.emerald);
+            } else {
+              ptColors.push('rgba(251, 113, 133, 0.35)');
+            }
+          }
+          const interp = DSP.resample(decY, N);
+          const effFs = state.fs / state.D;
+          const aliasing = effFs <= 2 * state.freq;
+
+          document.getElementById('e4-status').innerHTML = `
+            <span>Original Samples: <b class="text-sky-400">${N}</b> | Decimated Samples: <b class="text-emerald-400">${decY.length}</b> (Effective fs = ${effFs.toFixed(1)} Hz)</span>
+            <span class="${aliasing ? 'text-rose-400 font-semibold' : 'text-emerald-400'}">${aliasing ? '⚠ ALIASING DETECTED (fs/D ≤ 2·f_max)' : '✓ Nyquist Satisfied (Exact Reconstruction)'}</span>
+          `;
+
+          drawLinePlot(document.getElementById('e4-c1'), t, orig, {
+            title: '1. Original High-Resolution Signal (Green = Kept, Red = Discarded)',
+            xLabel: 'Time (s)', color: COLORS.cyan, yMin: -1.25, yMax: 1.25,
+            points: { xs: t, ys: orig, color: ptColors, radius: 3.2 },
+            vLines: [{ x: state.scan, color: COLORS.amber, label: 'Scan' }]
+          });
+          drawLinePlot(document.getElementById('e4-c2'), decT, decY, {
+            title: `2. Decimated Signal (Downsampled by D = ${state.D})`,
+            xLabel: 'Time (s)', color: COLORS.emerald, yMin: -1.25, yMax: 1.25,
+            points: { xs: decT, ys: decY, color: COLORS.emerald, radius: 4 }
+          });
+          drawLinePlot(document.getElementById('e4-c3'), t, interp, {
+            title: '3. Interpolated Signal (Amber) vs Original (Dashed Cyan)',
+            xLabel: 'Time (s)', color: COLORS.amber, yMin: -1.25, yMax: 1.25,
+            overlay: { xs: t, ys: orig, color: 'rgba(56, 189, 248, 0.45)', dashed: true }
+          });
+
+          activeRaf = requestAnimationFrame(loop);
+        }
+        activeRaf = requestAnimationFrame(loop);
+      },
+
+      /* ==================== EXP 5: CONVOLUTION (5A, 5B, 5C) ==================== */
+      exp5() {
+        const container = document.getElementById('view-lab');
+        const state = { sub: '5a', x: [1, 2, 3, 4], h: [1, 1, 1, 1], step: 0, playing: true, lastTs: 0 };
+
+        container.innerHTML = `
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button data-sub="5a" class="e5-tab px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 text-slate-950">5A: Circular Matrix</button>
+              <button data-sub="5b" class="e5-tab px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700">5B: Linear via Toeplitz</button>
+              <button data-sub="5c" class="e5-tab px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700">5C: Circular via DFT/IDFT</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="e5-play" class="px-3.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-semibold">Pause</button>
+            </div>
+          </div>
+
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center gap-4">
+            <label class="flex items-center gap-2 text-xs text-slate-400">x[n]: <input id="e5-x" type="text" value="1, 2, 3, 4" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-sky-300 w-40"></label>
+            <label class="flex items-center gap-2 text-xs text-slate-400">h[n]: <input id="e5-h" type="text" value="1, 1, 1, 1" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-emerald-300 w-40"></label>
+            <div id="e5-eq" class="font-mono text-xs text-amber-300 bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-1.5 flex-1 min-w-[200px]"></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div id="e5-visual" class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 overflow-x-auto flex flex-col justify-center min-h-[240px]"></div>
+            <div class="scope-box h-64"><canvas id="e5-out" class="scope-canvas"></canvas></div>
+          </div>
+        `;
+
+        function setSub(sub) {
+          state.sub = sub;
+          state.step = 0;
+          document.querySelectorAll('.e5-tab').forEach(b => {
+            const active = b.dataset.sub === sub;
+            b.className = `e5-tab px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold ${active ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'}`;
+          });
+          document.getElementById('e5-h').value = sub === '5b' ? '1, -1, 1' : '1, 1, 1, 1';
+          sync();
+        }
+        function sync() {
+          state.x = parseNumList(document.getElementById('e5-x').value, [1, 2, 3, 4]);
+          state.h = parseNumList(document.getElementById('e5-h').value, state.sub === '5b' ? [1, -1, 1] : [1, 1, 1, 1]);
+        }
+        document.querySelectorAll('.e5-tab').forEach(b => b.onclick = () => setSub(b.dataset.sub));
+        document.getElementById('e5-x').oninput = sync;
+        document.getElementById('e5-h').oninput = sync;
+        document.getElementById('e5-play').onclick = (e) => { state.playing = !state.playing; e.target.textContent = state.playing ? 'Pause' : 'Play'; };
+
+        function loop(ts) {
+          if (activeExpId !== 'exp5' || activeMode !== 'lab') return;
+
+          if (state.sub === '5a' || state.sub === '5b') {
+            const res = state.sub === '5a' ? DSP.circularConvMatrix(state.x, state.h) : DSP.toeplitzLinearConv(state.x, state.h);
+            const vec = state.sub === '5a' ? res.xp : state.h;
+            const rows = res.mat.length;
+            if (state.playing && ts - state.lastTs > 950) {
+              state.lastTs = ts;
+              state.step = (state.step + 1) % rows;
+            }
+            const r = state.step % rows;
+            const dotTerms = res.mat[r].map((v, j) => `(${v}×${vec[j]})`).join(' + ');
+            document.getElementById('e5-eq').textContent = `y[${r}] = ${dotTerms} = ${res.y[r]}`;
+
+            document.getElementById('e5-visual').innerHTML = `
+              <div class="text-xs font-semibold text-sky-400 uppercase tracking-wider mb-3">${state.sub === '5a' ? 'Circulant Matrix H_circ × x[n]' : 'Toeplitz Matrix T_x × h[n]'}</div>
+              <div class="flex items-center justify-center gap-3 font-mono text-xs">
+                <div class="border-l-2 border-r-2 border-slate-600 px-2 py-1 space-y-1">
+                  ${res.mat.map((row, i) => `<div class="flex gap-2 px-1.5 py-0.5 rounded ${i === r ? 'bg-amber-500/20 text-amber-300 font-bold' : 'text-slate-400'}">${row.map(v => `<span class="w-6 text-center">${v}</span>`).join('')}</div>`).join('')}
+                </div>
+                <span class="text-slate-500 font-bold">×</span>
+                <div class="border-l-2 border-r-2 border-sky-500/60 px-2 py-1 space-y-1 text-sky-300">
+                  ${vec.map(v => `<div class="w-6 text-center py-0.5">${v}</div>`).join('')}
+                </div>
+                <span class="text-slate-500 font-bold">=</span>
+                <div class="border-l-2 border-r-2 border-emerald-500/60 px-2 py-1 space-y-1">
+                  ${res.y.map((v, i) => `<div class="w-8 text-center py-0.5 rounded ${i === r ? 'bg-emerald-500/25 text-emerald-300 font-bold' : i < r ? 'text-emerald-400' : 'text-slate-600'}">${i <= r ? v : '?'}</div>`).join('')}
+                </div>
+              </div>
+            `;
+            drawStemPlot(document.getElementById('e5-out'), res.y.map((_, i) => i), res.y, {
+              title: state.sub === '5a' ? 'Circular Convolution Output y[n]' : 'Linear Convolution Output y[n]',
+              color: COLORS.emerald, maxIndex: r + 1, highlightIdx: r, showValues: true
+            });
+          } else {
+            // 5C: 4-Stage DFT/IDFT Pipeline
+            const N = Math.max(state.x.length, state.h.length);
+            const xp = Array.from({ length: N }, (_, i) => ({ re: state.x[i] || 0, im: 0 }));
+            const hp = Array.from({ length: N }, (_, i) => ({ re: state.h[i] || 0, im: 0 }));
+            const X = DSP.dft(xp), H = DSP.dft(hp);
+            const Y = X.map((c, k) => ({ re: c.re * H[k].re - c.im * H[k].im, im: c.re * H[k].im + c.im * H[k].re }));
+            const y = DSP.idft(Y).map(c => c.re);
+
+            if (state.playing && ts - state.lastTs > 1100) {
+              state.lastTs = ts;
+              state.step = (state.step + 1) % 4;
+            }
+            const stages = [
+              { title: '1. Zero-Pad to N=' + N, desc: `x=[${xp.map(v=>v.re)}], h=[${hp.map(v=>v.re)}]` },
+              { title: '2. Compute DFT', desc: `|X|=[${X.map(v=>v.mag.toFixed(1))}]` },
+              { title: '3. Multiply Y[k]=X[k]·H[k]', desc: `|Y|=[${Y.map(v=>Math.hypot(v.re,v.im).toFixed(1))}]` },
+              { title: '4. IDFT → y[n]', desc: `y=[${y.map(v=>v.toFixed(1))}]` }
+            ];
+            document.getElementById('e5-eq').textContent = `Active Pipeline Stage: ${stages[state.step].title} — ${stages[state.step].desc}`;
+            document.getElementById('e5-visual').innerHTML = `
+              <div class="text-xs font-semibold text-sky-400 uppercase tracking-wider mb-4">DFT / IDFT Convolution Pipeline</div>
+              <div class="space-y-2.5">
+                ${stages.map((st, i) => `
+                  <div class="p-3 rounded-xl border transition-all ${i === state.step ? 'bg-sky-500/15 border-sky-400 text-white shadow-lg shadow-sky-500/10' : 'bg-slate-900/60 border-slate-800 text-slate-400'}">
+                    <div class="text-xs font-semibold">${st.title}</div>
+                    <div class="font-mono text-[11px] mt-0.5 truncate">${st.desc}</div>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+            drawStemPlot(document.getElementById('e5-out'), y.map((_, i) => i), y, {
+              title: 'Circular Convolution Output y[n] (via DFT & IDFT)', color: COLORS.rose, showValues: true
+            });
+          }
+          activeRaf = requestAnimationFrame(loop);
+        }
+        activeRaf = requestAnimationFrame(loop);
+      },
+
+      /* ==================== EXP 6: FIR FILTERS (6A–6D) ==================== */
+      exp6() {
+        const container = document.getElementById('view-lab');
+        const state = { type: 'low', fs: 5000, M: 31, fc1: 600, fc2: 1500, win: 'hamming', dbMode: false, phase: 0 };
+
+        container.innerHTML = `
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button data-t="low" class="e6-tab px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950">6A: Low Pass</button>
+              <button data-t="high" class="e6-tab px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">6B: High Pass</button>
+              <button data-t="band" class="e6-tab px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">6C: Band Pass</button>
+              <button data-t="stop" class="e6-tab px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">6D: Band Stop</button>
+            </div>
+            <div class="flex items-center gap-3">
+              <select id="e6-win" class="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200">
+                <option value="hamming">Hamming Window</option>
+                <option value="hanning">Hanning Window</option>
+                <option value="blackman">Blackman Window</option>
+                <option value="rect">Rectangular</option>
+              </select>
+              <button id="e6-db" class="px-3 py-1.5 rounded-xl bg-slate-800 text-amber-300 border border-slate-700 text-xs font-mono">Scale: Linear</button>
+            </div>
+          </div>
+
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 flex flex-wrap gap-5 items-center">
+            <label class="flex flex-col gap-1 min-w-[140px]">
+              <span class="text-xs text-slate-400 flex justify-between">Filter Taps (M) <b id="e6-m-val" class="font-mono text-sky-400">31</b></span>
+              <input id="e6-m" type="range" min="7" max="61" step="2" value="31">
+            </label>
+            <label class="flex flex-col gap-1 min-w-[160px]">
+              <span class="text-xs text-slate-400 flex justify-between">Cutoff fc1 <b id="e6-fc1-val" class="font-mono text-emerald-400">600 Hz</b></span>
+              <input id="e6-fc1" type="range" min="150" max="2200" step="50" value="600">
+            </label>
+            <label id="e6-fc2-wrap" class="hidden flex flex-col gap-1 min-w-[160px]">
+              <span class="text-xs text-slate-400 flex justify-between">Cutoff fc2 <b id="e6-fc2-val" class="font-mono text-rose-400">1500 Hz</b></span>
+              <input id="e6-fc2" type="range" min="300" max="2350" step="50" value="1500">
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="scope-box h-64"><canvas id="e6-freq" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-64"><canvas id="e6-scope" class="scope-canvas"></canvas></div>
+          </div>
+        `;
+
+        document.querySelectorAll('.e6-tab').forEach(b => b.onclick = () => {
+          state.type = b.dataset.t;
+          document.querySelectorAll('.e6-tab').forEach(x => x.className = `e6-tab px-3 py-1.5 rounded-xl text-xs font-semibold ${x.dataset.t === state.type ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'}`);
+          document.getElementById('e6-fc2-wrap').classList.toggle('hidden', state.type === 'low' || state.type === 'high');
+        });
+        document.getElementById('e6-win').onchange = (e) => state.win = e.target.value;
+        document.getElementById('e6-db').onclick = (e) => { state.dbMode = !state.dbMode; e.target.textContent = state.dbMode ? 'Scale: dB' : 'Scale: Linear'; };
+        document.getElementById('e6-m').oninput = (e) => { state.M = +e.target.value; document.getElementById('e6-m-val').textContent = state.M; };
+        document.getElementById('e6-fc1').oninput = (e) => { state.fc1 = +e.target.value; document.getElementById('e6-fc1-val').textContent = `${state.fc1} Hz`; };
+        document.getElementById('e6-fc2').oninput = (e) => { state.fc2 = +e.target.value; document.getElementById('e6-fc2-val').textContent = `${state.fc2} Hz`; };
+
+        function loop() {
+          if (activeExpId !== 'exp6' || activeMode !== 'lab') return;
+          state.phase += 0.08;
+
+          const fLow = Math.min(state.fc1, state.fc2 - 100);
+          const fHigh = Math.max(state.fc2, state.fc1 + 100);
+          const h = DSP.designFIR(state.type, state.M, (state.type === 'band' || state.type === 'stop') ? fLow : state.fc1, fHigh, state.fs, state.win);
+          const { freqs, mag, magDB } = DSP.freqzFIR(h, state.fs, 200);
+
+          const vLines = (state.type === 'low' || state.type === 'high')
+            ? [{ x: state.fc1, color: COLORS.rose, label: `fc=${state.fc1}Hz` }]
+            : [{ x: fLow, color: COLORS.rose, label: `f1=${fLow}` }, { x: fHigh, color: COLORS.rose, label: `f2=${fHigh}` }];
+
+          drawLinePlot(document.getElementById('e6-freq'), freqs, state.dbMode ? magDB : mag, {
+            title: `FIR Frequency Response (${state.type.toUpperCase()}, ${state.win})`,
+            xLabel: 'Frequency (Hz)', color: COLORS.amber,
+            yMin: state.dbMode ? -70 : 0, yMax: state.dbMode ? 5 : 1.15,
+            vLines
+          });
+
+          // Live Oscilloscope: 3-tone test signal (250 Hz + 1000 Hz + 2000 Hz)
+          const Npts = 160;
+          const ts = [], inp = [], out = [];
+          const buf = [];
+          for (let i = -state.M; i < Npts; i++) {
+            const t = (i / state.fs) + state.phase * 0.002;
+            buf.push(Math.sin(2 * Math.PI * 250 * t) + 0.7 * Math.sin(2 * Math.PI * 1000 * t) + 0.6 * Math.sin(2 * Math.PI * 2000 * t));
+          }
+          for (let i = 0; i < Npts; i++) {
+            ts.push(i);
+            inp.push(buf[i + state.M]);
+            let acc = 0;
+            for (let k = 0; k < state.M; k++) acc += h[k] * buf[i + state.M - k];
+            out.push(acc);
+          }
+
+          drawLinePlot(document.getElementById('e6-scope'), ts, out, {
+            title: 'Live Oscilloscope: Filtered Output (Emerald) vs Noisy Input (Dashed)',
+            xLabel: 'Live Samples (250Hz + 1000Hz + 2000Hz)', color: COLORS.emerald,
+            yMin: -2.4, yMax: 2.4,
+            overlay: { xs: ts, ys: inp, color: 'rgba(148, 163, 184, 0.45)', dashed: true }
+          });
+
+          activeRaf = requestAnimationFrame(loop);
+        }
+        activeRaf = requestAnimationFrame(loop);
+      },
+
+      /* ==================== EXP 7: IIR FILTERS (7A & 7B) ==================== */
+      exp7() {
+        const container = document.getElementById('view-lab');
+        const state = { family: 'butter', type: 'low', order: 4, ripple: 1, fc1: 200, fc2: 300, fs: 1000, compare: true, sweepF: 50, phase: 0 };
+
+        container.innerHTML = `
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button data-fam="butter" class="e7-fam px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 text-slate-950">7A: Butterworth IIR</button>
+              <button data-fam="cheby" class="e7-fam px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-slate-300 border border-slate-700">7B: Chebyshev Type I</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="e7-type" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+                <option value="low">Low-Pass</option>
+                <option value="high">High-Pass</option>
+                <option value="band">Band-Pass</option>
+                <option value="stop">Band-Stop</option>
+              </select>
+              <label class="flex items-center gap-2 text-xs text-slate-300 bg-slate-900 px-3 py-2 rounded-xl border border-slate-700 cursor-pointer">
+                <input id="e7-cmp" type="checkbox" checked class="accent-sky-500"> Compare Both
+              </label>
+            </div>
+          </div>
+
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-4 flex flex-wrap gap-5 items-center">
+            <label class="flex flex-col gap-1 min-w-[130px]">
+              <span class="text-xs text-slate-400 flex justify-between">Order (N) <b id="e7-ord-val" class="font-mono text-sky-400">4</b></span>
+              <input id="e7-ord" type="range" min="1" max="8" step="1" value="4">
+            </label>
+            <label class="flex flex-col gap-1 min-w-[150px]">
+              <span class="text-xs text-slate-400 flex justify-between">Cutoff fc1 <b id="e7-fc1-val" class="font-mono text-emerald-400">200 Hz</b></span>
+              <input id="e7-fc1" type="range" min="50" max="420" step="10" value="200">
+            </label>
+            <label id="e7-fc2-wrap" class="hidden flex flex-col gap-1 min-w-[150px]">
+              <span class="text-xs text-slate-400 flex justify-between">Cutoff fc2 <b id="e7-fc2-val" class="font-mono text-rose-400">300 Hz</b></span>
+              <input id="e7-fc2" type="range" min="100" max="460" step="10" value="300">
+            </label>
+            <label class="flex flex-col gap-1 min-w-[140px]">
+              <span class="text-xs text-slate-400 flex justify-between">Cheby Ripple <b id="e7-rip-val" class="font-mono text-amber-400">1.0 dB</b></span>
+              <input id="e7-rip" type="range" min="0.5" max="5" step="0.5" value="1">
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="scope-box h-64"><canvas id="e7-bode" class="scope-canvas"></canvas></div>
+            <div class="scope-box h-64"><canvas id="e7-sweep" class="scope-canvas"></canvas></div>
+          </div>
+        `;
+
+        document.querySelectorAll('.e7-fam').forEach(b => b.onclick = () => {
+          state.family = b.dataset.fam;
+          document.querySelectorAll('.e7-fam').forEach(x => x.className = `e7-fam px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold ${x.dataset.fam === state.family ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-slate-700'}`);
+        });
+        document.getElementById('e7-type').onchange = (e) => {
+          state.type = e.target.value;
+          document.getElementById('e7-fc2-wrap').classList.toggle('hidden', state.type === 'low' || state.type === 'high');
+          if (state.type === 'band' || state.type === 'stop') {
+            state.fc1 = 100; state.fc2 = 300;
+            document.getElementById('e7-fc1').value = 100; document.getElementById('e7-fc1-val').textContent = '100 Hz';
+            document.getElementById('e7-fc2').value = 300; document.getElementById('e7-fc2-val').textContent = '300 Hz';
+          }
+        };
+        document.getElementById('e7-cmp').onchange = (e) => state.compare = e.target.checked;
+        document.getElementById('e7-ord').oninput = (e) => { state.order = +e.target.value; document.getElementById('e7-ord-val').textContent = state.order; };
+        document.getElementById('e7-fc1').oninput = (e) => { state.fc1 = +e.target.value; document.getElementById('e7-fc1-val').textContent = `${state.fc1} Hz`; };
+        document.getElementById('e7-fc2').oninput = (e) => { state.fc2 = +e.target.value; document.getElementById('e7-fc2-val').textContent = `${state.fc2} Hz`; };
+        document.getElementById('e7-rip').oninput = (e) => { state.ripple = +e.target.value; document.getElementById('e7-rip-val').textContent = `${state.ripple.toFixed(1)} dB`; };
+
+        function loop() {
+          if (activeExpId !== 'exp7' || activeMode !== 'lab') return;
+          state.sweepF = (state.sweepF + 1.4) % 490;
+          if (state.sweepF < 10) state.sweepF = 10;
+          state.phase += 0.12;
+
+          const f1 = (state.type === 'band' || state.type === 'stop') ? Math.min(state.fc1, state.fc2 - 20) : state.fc1;
+          const f2 = Math.max(state.fc2, state.fc1 + 20);
+          const freqs = [], mainDB = [], cmpDB = [];
+          const otherFam = state.family === 'butter' ? 'cheby' : 'butter';
+
+          for (let f = 1; f <= 499; f += 2) {
+            freqs.push(f);
+            const g1 = DSP.iirGain(f, state.family, state.type, state.order, state.ripple, f1, f2, state.fs);
+            const g2 = DSP.iirGain(f, otherFam, state.type, state.order, state.ripple, f1, f2, state.fs);
+            mainDB.push(20 * Math.log10(Math.max(g1, 1e-4)));
+            cmpDB.push(20 * Math.log10(Math.max(g2, 1e-4)));
+          }
+
+          const sweepGain = DSP.iirGain(state.sweepF, state.family, state.type, state.order, state.ripple, f1, f2, state.fs);
+          const sweepDB = 20 * Math.log10(Math.max(sweepGain, 1e-4));
+
+          drawLinePlot(document.getElementById('e7-bode'), freqs, mainDB, {
+            title: `${state.family === 'butter' ? 'Butterworth' : 'Chebyshev Type I'} ${state.type.toUpperCase()} Bode Response (dB)`,
+            xLabel: 'Frequency (Hz)', color: COLORS.cyan, yMin: -80, yMax: 5,
+            overlay: state.compare ? { xs: freqs, ys: cmpDB, color: COLORS.amber, dashed: true } : null,
+            sweepDot: { x: state.sweepF, y: Math.max(-80, sweepDB), color: COLORS.rose }
+          });
+
+          // Real-time Sine Wave Attenuation at Swept Frequency
+          const xs = [], inWave = [], outWave = [];
+          for (let i = 0; i < 140; i++) {
+            xs.push(i);
+            const wv = Math.sin(i * (state.sweepF / 1200) + state.phase);
+            inWave.push(wv);
+            outWave.push(wv * sweepGain);
+          }
+          drawLinePlot(document.getElementById('e7-sweep'), xs, outWave, {
+            title: `Live Sweep @ ${state.sweepF.toFixed(0)} Hz | Gain = ${sweepGain.toFixed(2)} (${sweepDB.toFixed(1)} dB)`,
+            xLabel: 'Time (Input Dashed vs Filtered Output Emerald)', color: COLORS.emerald, yMin: -1.3, yMax: 1.3,
+            overlay: { xs, ys: inWave, color: 'rgba(148, 163, 184, 0.38)', dashed: true }
+          });
+
+          activeRaf = requestAnimationFrame(loop);
+        }
+        activeRaf = requestAnimationFrame(loop);
+      }
+    };
+
+    /*************************************************************************
+     * 6. MOBILE SIDEBAR & INITIALIZATION
+     *************************************************************************/
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    function openMobileSidebar() { sidebar.classList.remove('-translate-x-full'); backdrop.classList.remove('hidden'); }
+    function closeMobileSidebar() { sidebar.classList.add('-translate-x-full'); backdrop.classList.add('hidden'); }
+
+    document.getElementById('mobile-menu-btn').onclick = openMobileSidebar;
+    document.getElementById('close-sidebar-btn').onclick = closeMobileSidebar;
+    backdrop.onclick = closeMobileSidebar;
+
+    document.querySelectorAll('.mode-tab').forEach(btn => {
+      btn.onclick = () => switchMode(btn.dataset.mode);
+    });
+
+    // Boot application
+    window.onload = function () {
+      renderSidebar();
+      updateHeader();
+      renderCurrentMode();
+    };
+  </script>
+</body>
+</html>
